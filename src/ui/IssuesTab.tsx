@@ -9,15 +9,20 @@ import { SEV_ICON } from './props/RouteProps';
 const ORDER: IssueSeverity[] = ['collision', 'warning', 'missing-info', 'unverified'];
 
 /** Issues for the active alternative. M3 runs the geometric route checks; layout rules follow in M4. */
+export function useIssues() {
+  const project = useProjectStore((s) => s.project);
+  return useMemo(
+    () => (project ? checkAllRoutes(project).filter((i) => i.ruleId !== 'route.feasibility-unverified').sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity)) : []),
+    [project],
+  );
+}
+
 export function IssuesTab() {
   const t = useT();
   const project = useProjectStore((s) => s.project);
   const select = useUiStore((s) => s.select);
   const setCamera = useUiStore((s) => s.setCamera);
-  const issues = useMemo(
-    () => (project ? checkAllRoutes(project).filter((i) => i.ruleId !== 'route.feasibility-unverified').sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity)) : []),
-    [project],
-  );
+  const issues = useIssues();
   if (!project) return <div className="pp-scroll"><div className="pp-empty">{t('shell.noProject')}</div></div>;
   return (
     <div className="pp-scroll">

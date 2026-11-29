@@ -22,6 +22,7 @@ const rows: Array<[string, string, string]> = [
   ['cmd.hide', 'Dölj', 'Hide'],
   ['cmd.show', 'Visa', 'Show'],
   ['cmd.renameProject', 'Byt projektnamn', 'Rename project'],
+  ['cmd.setAlternative', 'Byt alternativ', 'Switch alternative'],
   ['cmd.layer.show', 'Visa lager', 'Show layer'],
   ['cmd.layer.hide', 'Dölj lager', 'Hide layer'],
   ['cmd.layer.lock', 'Lås lager', 'Lock layer'],

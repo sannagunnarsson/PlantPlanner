@@ -27,7 +27,7 @@ test('load demo project, select from explorer, edit property, undo', async ({ pa
   await expect(page.getByText(/Demoprojekt/).first()).toBeVisible();
 
   // Explorer lists the demo elements; pick the first proposed boiler.
-  const boiler = page.getByText(/Panna A/).first();
+  const boiler = page.getByTestId('tree-el-demo-boiler-a');
   await boiler.click();
   await expect(page.getByText('Egenskaper')).toBeVisible();
 

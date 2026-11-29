@@ -35,8 +35,15 @@ const fmt = (n: number, d = 0) => formatNumber(useUiStore.getState().language, n
 const netName = (n: NetworkKind) => t(`shell.network.${n}`);
 const xy = (p: Vec3): Vec2 => ({ x: p.x, y: p.y });
 
+/** Network preset for the next route tool session (set by the Systems menu before activating the tool). */
+let presetNetwork: NetworkKind | null = null;
+export function presetRouteNetwork(n: NetworkKind | null): void {
+  presetNetwork = n;
+}
+
 export function createRouteTool(): InteractiveTool {
-  let network: NetworkKind | null = null;
+  let network: NetworkKind | null = presetNetwork;
+  presetNetwork = null;
   let points: Vec3[] = [];
   let z = DEFAULT_Z_MM;
   let typedZ: number | null = null;
@@ -71,6 +78,8 @@ export function createRouteTool(): InteractiveTool {
       layerId: layerForNetwork(network, new Set(ctx.project.layers.map((l) => l.id)), ctx.layerFor('route')),
       ...(refs[0] ? { fromPort: refs[0] } : {}), ...(refs[1] ? { toPort: refs[1] } : {}),
     });
+    const nRoutes = Object.values(ctx.project.elements).filter((e) => e.type === 'route').length;
+    route.name = `${netName(network)} ${nRoutes + 1}`;
     ctx.execute(addElements([route]));
     ctx.select([route.id]);
     const att = (fromPort ? t('route.created.from', { port: fromPort.name }) : '') + (toPort ? t('route.created.to', { port: toPort.name }) : '');

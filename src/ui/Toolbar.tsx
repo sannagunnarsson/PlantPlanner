@@ -2,6 +2,8 @@ import { Undo2, Redo2, Magnet } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useUiStore, type ViewMode } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
+import { setActiveAlternative } from '@/commands/alternatives';
+import { inActiveAlternative } from '@/commands/visibility';
 import { TOOLS, isToolImplemented, mod, plannedMilestoneOf, requestTool } from './tools';
 
 export function Toolbar() {
@@ -54,6 +56,8 @@ export function Toolbar() {
         ))}
       </div>
       <div className="pp-tb-sep" />
+      <AlternativePicker />
+      <div className="pp-tb-sep" />
       <button
         type="button" className={`pp-btn pp-icon-btn${snap ? ' is-active' : ''}`} aria-pressed={snap}
         title={`${t('shell.snap')} (F3)`} aria-label={t('shell.snap')} onClick={() => setSnap({ enabled: !snap })}
@@ -61,5 +65,32 @@ export function Toolbar() {
         <Magnet size={15} strokeWidth={1.75} />
       </button>
     </div>
+  );
+}
+
+function AlternativePicker() {
+  const t = useT();
+  const project = useProjectStore((s) => s.project);
+  const execute = useProjectStore((s) => s.execute);
+  if (!project || project.alternatives.length === 0) return null;
+  const active = project.activeAlternativeId;
+  const current = project.alternatives.find((a) => a.id === active);
+  return (
+    <label className="pp-tb-alt" title={current?.description || t('shell.alt.allHint')}>
+      <span className="pp-tb-alt-label">{t('shell.alt.label')}</span>
+      <select
+        className="pp-input" aria-label={t('shell.alt.label')} data-testid="alt-picker" value={active ?? ''}
+        onChange={(e) => {
+          execute(setActiveAlternative(e.target.value || null));
+          // Drop selected elements that are no longer part of the active alternative.
+          const p = useProjectStore.getState().project;
+          const ui = useUiStore.getState();
+          if (p) ui.select(ui.selection.filter((id) => { const el = p.elements[id]; return !!el && inActiveAlternative(p, el); }));
+        }}
+      >
+        {project.alternatives.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        <option value="">{t('shell.alt.all')}</option>
+      </select>
+    </label>
   );
 }

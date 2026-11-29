@@ -123,3 +123,7 @@ button.pp-row.is-selected { background: var(--color-accent-soft); }
 .pp-snap-row { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; cursor: pointer; border-radius: var(--radius-sm); }
 .pp-snap-row:hover { background: var(--color-chrome-2); }
 .pp-snap-row input[type='checkbox'] { margin: 0; }
+
+.pp-tb-alt { display: flex; align-items: center; gap: 6px; }
+.pp-tb-alt-label { color: var(--color-ink-2); }
+.pp-tb-alt .pp-input { height: 24px; width: auto; max-width: 260px; border: 1px solid var(--color-rule); background: var(--color-paper); }

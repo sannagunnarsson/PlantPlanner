@@ -12,8 +12,15 @@ import { alignSelection, distributeSelection, groupSelection, rotateSelectionBy,
 import { ALIGN_MODES } from '@/commands/modify';
 import { visibleElements } from '@/commands/visibility';
 import type { ToolId } from '@/store/uiStore';
-import { zoomBy, zoomExtents } from './commandLine';
+import { runCommand, zoomBy, zoomExtents } from './commandLine';
+import { presetRouteNetwork } from '@/render2d/tools/route';
+import type { NetworkKind } from '@/domain/schema';
 import { exportCurrent, pickAndImport, loadDemo, saveNow } from '@/app/projectSession';
+
+const ROUTE_NETWORKS: [NetworkKind, string][] = [
+  ['fuel', 'bränsle'], ['water-supply', 'framledning'], ['water-return', 'retur'], ['ventilation', 'ventilation'],
+  ['flue-gas', 'rökgas'], ['electrical', 'el'], ['custom', 'egen'],
+];
 
 interface Item {
   label: string;
@@ -147,6 +154,17 @@ function useMenus(): Menu[] {
       id: 'systems', label: t('shell.menu.systems'),
       items: [
         toolItem('route', TOOLS.find((x) => x.id === 'route')!),
+        {
+          label: t('shell.systems.routeOf'), disabled: !has,
+          children: ROUTE_NETWORKS.map(([net, kw]): Item => ({
+            label: t(`shell.network.${net}`),
+            onSelect: () => {
+              // Active route tool: send the keyword; otherwise preset the network and start the tool.
+              if (ui.tool === 'route') void runCommand(kw);
+              else { presetRouteNetwork(net); if (!requestTool('route')) presetRouteNetwork(null); }
+            },
+          })),
+        },
         planned(t('shell.systems.network')),
       ],
     },

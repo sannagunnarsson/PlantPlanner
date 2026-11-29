@@ -33,12 +33,9 @@
 
 - M2 QA fixes (round 2): group click-select keeps the whole group (pointerup uses expandGroups); reference-image warning is its own wrapping block; Esc in the command line forwards to the tool (one Esc = one step, then exit to select); obstacle in toolbar (B) and Rita menu, Kalibrera in Verktyg menu; status-bar snap popover (per-type checkboxes + angle step); isolate bar on canvas + status badge; typed dimension offset keeps its sign (positive = left of a→b); `roundMm`/`roundVec` (0.001 mm) in draw builders and modify commands; obstacle defaults to kind 'obstacle' named "Hinder N" (keyword pelare/balk/... changes kind and name); planned tooltips per tool via `plannedMilestone` (route = 3); label halos on dimension/measure text; new snap glyphs. Wall endpoints are not linked (DECISIONS #10, `hjälp`). Tests: e2e/m2-qa-fixes.spec.ts. Browser-checked in the Browser pane at 1600x960: items 2, 5, 6, 11, 12 (endpoint glyph only), 13.
 
-## Next: Milestone 3 – Industrial systems
-Route tool (manual routes snapped to ports, network colours), port compatibility, route metrics (lengths, bends, elevation, inclination), fuel storage module UI (storage calc), component definition editor (user-defined types), demo Alt B fuel/flue routes.
-
-- Storage module (M3): `src/ui/storage/` (StorageSection, storageCalc.ts wraps computeFuel+computeStorage), `src/render2d/StorageOverlay.tsx`, i18n `stor.*`, demo storage config on `demo-room-storage`. Results are estimates, not validated simulation; extraction features do not change volume (dead volume does). Needs mounting in PropertyGrid (room case) and Viewport2D; not browser-checked.
-
 ## Known issues
+- Route obstacle check evaluates one opening at a time (a pipe through two adjacent openings is not merged); issue rows without a location select but do not zoom.
+- Route network must be chosen (keyword, port or System menu) before the first free point.
 - Wall endpoints are not linked: editing one wall does not move connected walls (no join/corner clean-up).
 - Modify coordinates are rounded to 0.001 mm, so distribute gaps are equal only to that precision.
 - Component/room labels are hidden when estimated text width (0.6 x font px x chars) exceeds the footprint's screen width; this is an estimate, not measured text, and labels of overlapping elements (e.g. room name under a component) can still collide.
@@ -48,12 +45,19 @@ Route tool (manual routes snapped to ports, network colours), port compatibility
 - Pan via middle mouse/Space not covered by automated tests.
 - Esc in command line cancels the whole in-progress chain (Backspace removes one point).
 - PDF import not browser-verified by QA; perpendicular/port/centre snaps covered by unit tests only.
-- Demo Alternative B lacks fuel conveyor and flue route.
 
-## Milestone 3
+## Milestone 3 – Industrial systems (DONE, QA round 1 fixed 2026-11-29)
 - Networks (engineering agent): `src/networks/` ports (listWorldPorts/findWorldPort), compat (canConnect), routes (routeMetrics, checkRoute/checkAllRoutes, ruleIds `route.*`, i18n `net.issue.*`), follow (reattachRoutes, called from move/rotate/mirror/align/distribute/updateElement; storage outputs now move/rotate/mirror with their room).
-- Route checks are geometric only (centreline vs wall/obstacle/component prisms; wall openings not subtracted); fuel >45 deg and flue downslope are 'unverified'. Locked routes do not follow equipment and report `route.endpoint-detached`. Tests: networks/networks.test.ts.
+- Route checks are geometric only (centreline vs wall/obstacle/component prisms; hosted wall openings are honoured, oblique crossings use chord d/sinθ with the centreline inside the slot through the wall thickness); fuel >45 deg and flue downslope are 'unverified'. Locked routes do not follow equipment and report `route.endpoint-detached`. Tests: networks/networks.test.ts.
 - Component library editor (UI agent): `src/ui/library/` (LibraryPanel in the Library tab, tabbed ComponentEditor modal, PlanPreview, pure editorModel/typesFile), commands in `src/commands/library.ts` (update/duplicate/delete-guarded/listUsages/setComponentDefinitions), keys `lib.*`. Types file `{format:'plantplanner-component-types',version:1,definitions}` with replace/copy/skip on id collision.
 - Editing a type updates all placed instances; delete is refused while used (notice). Built-in demo types get "Kopiera till projekt och redigera"; boiler technical keys are pre-listed empty (source unknown, "saknas"). Tests: commands/library.test.ts, ui/library/*.test.ts, e2e/m3-library.spec.ts. Browser-checked editor (Ports + Tech tabs, 1600x960); not checked by eye: import dialog, Zones/Cost tabs, file download.
 - Route tool (CAD route agent): `src/render2d/tools/route/` (keyword network or start on a port, "d"/"z" options, "=" same XY for risers, port attach via `findPortAt`/`decideAttach`, one command per route, ortho on while active), route/port drawing in ElementViews (flow arrows, risers, z labels from zoom 0.1 px/mm, hollow/filled ports incl. storage outputs), `src/ui/props/RouteProps.tsx` (needs the PropertyGrid hook-up), keys in `locales/route.ts` merged by networks.ts.
 - Route limits: network must be chosen (or port-started) before the first point; ending on a port finishes the route; no snapping to the route's own earlier points; browser-checked via Playwright screenshots only; e2e/m3-route.spec.ts (UI metric asserts run once RouteProps is hooked up).
+- Integration: storage section mounted in PropertyGrid (room) + StorageOverlay in Viewport2D; RouteProps hooked up; Problem tab (`src/ui/IssuesTab.tsx`, `useIssues`) lists route checks for the active alternative with a count badge (per-route "geometric only" notes filtered; scope note says layout checks come in M4).
+- Alternatives: toolbar picker (`setActiveAlternative` in `src/commands/alternatives.ts`, undoable; "Alla (jämför)" = null). System > Ledning för nät presets the route network (`presetRouteNetwork`). New routes are named "<network> N".
+- Demo: routes built from real port positions (`addDemoRoutes`); Alt A fuel to conveyor, Alt B fuel + flue to boiler B; flues rise to the chimney inlet (z 2400); vent duct passes a modelled penetration. Remaining demo finding by design: flue Ø400 vs boiler outlet Ø300 (reducer needed).
+- QA (independent, round 1): storage numbers and route metrics verified by hand; 7 findings fixed (alternative switching, raw id in messages, network picker, issue count, truncated storage labels, storage group naming). Tests: 234 unit, 30 e2e (e2e/m3-qa-fixes.spec.ts).
+- Not verified by hand: route start/end on ports in the browser (e2e only), library import/export dialogs, Zones/Cost tabs.
+
+## Next: Milestone 4 – 3D and geometry analysis
+Synchronized R3F 3D view (2D/3D/split), sections, layout collision/clearance/access analysis feeding the shared Issue model and an issue inspector, 2D/3D selection sync.

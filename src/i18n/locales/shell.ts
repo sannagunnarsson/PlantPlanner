@@ -69,6 +69,7 @@ const rows: [string, string, string][] = [
   ['shell.modify.show', 'Visa markering', 'Show selection'],
 
   ['shell.systems.network', 'Nätverksvy', 'Network view'],
+  ['shell.systems.routeOf', 'Ledning för nät', 'Route for network'],
   ['shell.analyze.check', 'Kontrollera layout', 'Check layout'],
   ['shell.analyze.energy', 'Energi och bränsle', 'Energy and fuel'],
   ['shell.analyze.economy', 'Ekonomi', 'Economics'],
@@ -251,6 +252,11 @@ const rows: [string, string, string][] = [
   ['shell.network.flue-gas', 'Rökgas', 'Flue gas'],
   ['shell.network.electrical', 'El', 'Electrical'],
   ['shell.network.custom', 'Övrigt', 'Custom'],
+
+  // Design alternatives
+  ['shell.alt.label', 'Alternativ', 'Alternative'],
+  ['shell.alt.all', 'Alla (jämför)', 'All (compare)'],
+  ['shell.alt.allHint', 'Visar befintligt och alla alternativ samtidigt.', 'Shows existing elements and every alternative at once.'],
 
   // Bottom panel
   ['shell.bottom.issues', 'Problem', 'Issues'],

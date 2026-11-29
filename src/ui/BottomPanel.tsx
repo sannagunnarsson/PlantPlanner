@@ -6,19 +6,22 @@ import { useShellStore } from './shellStore';
 import { runCommand } from './commandLine';
 import { useToolPrompt } from '@/render2d/tools/promptStore';
 import { forwardToolKey, hasActiveTool } from '@/render2d/Viewport2D';
-import { IssuesTab } from './IssuesTab';
+import { IssuesTab, useIssues } from './IssuesTab';
 
 export function BottomPanel() {
   const t = useT();
   const tab = useUiStore((s) => s.bottomTab);
   const setTab = useUiStore((s) => s.setBottomTab);
   const tabs: [BottomTab, string][] = [['issues', t('shell.bottom.issues')], ['history', t('shell.bottom.history')], ['command', t('shell.bottom.command')]];
+  const issueCount = useIssues().length;
   const current: BottomTab = tabs.some(([id]) => id === tab) ? tab : 'command';
   return (
     <>
       <div className="pp-panel-head" role="tablist">
         {tabs.map(([id, label]) => (
-          <button key={id} type="button" role="tab" className="pp-tab" aria-selected={current === id} onClick={() => setTab(id)}>{label}</button>
+          <button key={id} type="button" role="tab" className="pp-tab" aria-selected={current === id} onClick={() => setTab(id)}>
+            {label}{id === 'issues' && issueCount > 0 && <span className="pp-count" data-testid="issue-count" style={{ marginLeft: 6 }}>{issueCount}</span>}
+          </button>
         ))}
       </div>
       {current === 'issues' && <IssuesTab />}
