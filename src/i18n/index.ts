@@ -16,7 +16,11 @@ export interface LocaleBundle { sv: Dict; en: Dict }
 import modify from './locales/modify';
 import measure from './locales/measure';
 
-const bundles: LocaleBundle[] = [modify, measure, shell, canvas, engineering, commands];
+import networks from './locales/networks';
+import storage from './locales/storage';
+import library from './locales/library';
+
+const bundles: LocaleBundle[] = [networks, storage, library, modify, measure, shell, canvas, engineering, commands];
 const dict: Record<Lang, Dict> = { sv: {}, en: {} };
 for (const b of bundles) {
   Object.assign(dict.sv, b.sv);
