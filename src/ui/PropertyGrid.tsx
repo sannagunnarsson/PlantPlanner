@@ -1,3 +1,4 @@
+import { StorageSection } from './storage/StorageSection';
 import { ReferenceImageProps } from '@/import/ReferenceImageProps';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Minus, Plus } from 'lucide-react';
@@ -12,6 +13,7 @@ import type { Element, Project } from '@/domain/schema';
 import { fmtMm } from './format';
 import { patchElements } from './layerCommands';
 import { layerName } from './layerNames';
+import { RouteProps } from './props/RouteProps';
 
 type T = (k: string, v?: Record<string, string | number>) => string;
 
@@ -321,13 +323,7 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
       );
       break;
     case 'route':
-      geometry = (
-        <>
-          {sel(t('shell.f.network'), 'network', el.network, 'shell.network', ['fuel', 'water-supply', 'water-return', 'ventilation', 'flue-gas', 'electrical', 'custom'])}
-          {num(t('shell.f.diameter'), el.diameterMm, 'diameterMm', { min: 1 })}
-          <ReadOnly label={t('shell.f.points')} value={String(el.points.length)} />
-        </>
-      );
+      geometry = <RouteProps project={project} el={el} />;
       break;
     case 'dimension': {
       const len = Math.hypot(el.b.x - el.a.x, el.b.y - el.a.y);
@@ -358,6 +354,7 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
           options={(['existing', 'proposed', 'demolish'] as const).map((p) => [p, t(`shell.phase.${p}`)])} />
       </Group>
       <Group title={t('shell.props.geometry')}>{geometry}</Group>
+      {el.type === 'room' && <StorageSection el={el} />}
       <Group title={t('shell.props.constraints')}>
         <CheckField label={t('shell.f.locked')} value={el.locked} onCommit={(v) => execute(setLocked([el.id], v))} />
         <CheckField label={t('shell.f.hidden')} value={el.hidden} onCommit={(v) => set({ hidden: v })} />

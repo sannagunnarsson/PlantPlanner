@@ -6,7 +6,8 @@
  */
 import type { z } from 'zod';
 import { createEmptyProject } from '@/domain/factory';
-import { Element, type Phase, type Project, type Vec2, type Vec3 } from '@/domain/schema';
+import { Element, type Phase, type Project, type RoomElement, type Vec2, type Vec3 } from '@/domain/schema';
+import { findWorldPort } from '@/networks/ports';
 import { builtinDefinitions } from '@/library/builtinDefinitions';
 
 type ElementInput = z.input<typeof Element>;
@@ -78,6 +79,18 @@ function buildElements(): Element[] {
       outline: [v2(9000, 0), v2(15000, 0), v2(15000, 7000), v2(9000, 7000)],
       floorElevationMm: 0,
       ceilingHeightMm: 3500,
+      // Fictional demo values (not measured): see isDemo. Output sits on the shared wall towards the boiler room.
+      storage: {
+        usableFillingHeightMm: 2500,
+        fillFactor: 0.8,
+        deadVolumeM3: 8,
+        fuel: { moisturePercentWetBasis: 35, lhvDryKwhPerKg: 5.3, bulkDensityKgPerM3: 250 },
+        features: { pushFloor: true, screws: false, agitator: false, other: '' },
+        outputs: [{ id: 'demo-storage-out-1', name: 'Utmatning mot pannrum', position: { x: 9400, y: 3500, z: 900 }, direction: { x: -1, y: 0, z: 0 } }],
+        refillOpenings: [{ id: 'demo-storage-refill-1', name: 'Påfyllningslucka', position: { x: 15000, y: 3500 }, widthMm: 2000 }],
+        averageFuelPowerKw: 100,
+        peakFuelPowerKw: 170,
+      },
     },
     {
       ...meta('demo-room-culvert', 'Kulvert (fiktiv)', EXISTING_BUILDING),
@@ -99,13 +112,13 @@ function buildElements(): Element[] {
     wall('demo-wall-storage-east', 'Lager öster', v2(15000, 0), v2(15000, 7000), 300, 'betong'),
     wall('demo-wall-storage-north', 'Lager norr', v2(15000, 7000), v2(9000, 7000), 300, 'betong'),
 
-    // Door in the shared wall (offset measured from wall start (9000,0)).
+    // Door in the shared wall (offset measured from wall start (9000,0)). The fuel feed passes through it.
     {
       ...meta('demo-door-shared', 'Dörr pannrum–lager', EXISTING_BUILDING),
       type: 'opening',
       hostWallId: 'demo-wall-shared',
       openingKind: 'door',
-      offsetAlongMm: 2500,
+      offsetAlongMm: 3500, // centred on the fuel feed line y = 3500
       widthMm: 900,
       heightMm: 2100,
       sillHeightMm: 0,
@@ -149,14 +162,14 @@ function buildElements(): Element[] {
       ...meta('demo-route-water-return', 'Befintlig returledning vatten', { layerId: 'layer-water', phase: 'existing', locked: true }),
       type: 'route',
       network: 'water-return',
-      points: [v3(500, 1300, 2500), v3(7800, 1300, 2500), v3(7800, 6300, 2500)],
+      points: [v3(1600, 1300, 2500), v3(7800, 1300, 2500), v3(7800, 6300, 2500)],
       diameterMm: 100,
     },
     {
       ...meta('demo-route-ventilation', 'Befintlig ventilationskanal', { layerId: 'layer-ventilation', phase: 'existing', locked: true }),
       type: 'route',
       network: 'ventilation',
-      points: [v3(4000, 6500, 3000), v3(8500, 6500, 3000)],
+      points: [v3(1000, 6500, 3000), v3(5000, 6500, 3000)],
       diameterMm: 400,
     },
 
@@ -171,7 +184,7 @@ function buildElements(): Element[] {
       type: 'route',
       network: 'flue-gas',
       points: [v3(5250, 2900, 1900), v3(5250, 2300, 1900), v3(1200, 2300, 1900), v3(1200, 1500, 1000)],
-      diameterMm: 300,
+      diameterMm: 400,
       fromPort: { elementId: 'demo-boiler-a', portId: 'flue-gas-out' },
       toPort: { elementId: 'demo-chimney', portId: 'flue-gas-in' },
     },
@@ -245,14 +258,65 @@ export function createDemoProject(): Project {
     {
       id: 'demo-alt-b',
       name: 'Alt B – Panna B (roterad 90°)',
-      description: 'Panna B 200 kW roterad 90°. Bränslematning och rökgasrör behöver ritas om.',
+      description: 'Panna B 200 kW roterad 90° med egen bränsleledning och eget rökgasrör.',
     },
   ];
   project.activeAlternativeId = 'demo-alt-a';
+  // Alt B fuel feed + flue route, and the Alt A storage-to-conveyor feed, are generated from
+  // the actual port positions (see addDemoRoutes) so they attach exactly.
 
   for (const el of buildElements()) project.elements[el.id] = el;
 
   for (const def of builtinDefinitions()) project.componentDefinitions[def.id] = def;
 
+  addDemoRoutes(project);
   return project;
+}
+
+/**
+ * Fictional demo routes attached to real port positions: storage output -> conveyor (Alt A),
+ * storage output -> boiler B fuel-in and boiler B flue-out -> chimney (Alt B). Orthogonal paths.
+ */
+export function addDemoRoutes(project: Project): void {
+  const port = (elementId: string, portId: string) => {
+    const p = findWorldPort(project, { elementId, portId });
+    if (!p) throw new Error(`Demo port ${elementId}/${portId} missing`);
+    return p.position;
+  };
+  const storage = project.elements['demo-room-storage'] as RoomElement | undefined;
+  const storeOut = port('demo-room-storage', storage?.storage?.outputs[0]?.id ?? '');
+  const conveyorIn = port('demo-screw-conveyor', 'fuel-in');
+  const bFuel = port('demo-boiler-b', 'fuel-in');
+  const bFlue = port('demo-boiler-b', 'flue-gas-out');
+  const chimney = port('demo-chimney', 'flue-gas-in');
+  const base = (id: string, name: string, layerId: string, alt: string) => ({
+    id, name, levelId: 'level-0', layerId, phase: 'proposed' as const, alternativeIds: [alt],
+    locked: false, hidden: false, notes: 'Fiktiv demoledning.',
+  });
+  // Drop consecutive duplicate points (e.g. when two ports already share an elevation).
+  const dedupe = (pts: Vec3[]) => pts.filter((q, i) => i === 0 || Math.hypot(q.x - pts[i - 1]!.x, q.y - pts[i - 1]!.y, q.z - pts[i - 1]!.z) > 0.5);
+  const routes: Element[] = [
+    {
+      ...base('demo-route-fuel-a', 'Bränsle lager till skruv (Alt A)', 'layer-fuel', 'demo-alt-a'),
+      type: 'route', network: 'fuel', diameterMm: 300,
+      points: dedupe([storeOut, { x: conveyorIn.x, y: storeOut.y, z: storeOut.z }, conveyorIn]),
+      fromPort: { elementId: 'demo-room-storage', portId: 'demo-storage-out-1' },
+      toPort: { elementId: 'demo-screw-conveyor', portId: 'fuel-in' },
+    },
+    {
+      ...base('demo-route-fuel-b', 'Bränsle lager till panna B (Alt B)', 'layer-fuel', 'demo-alt-b'),
+      type: 'route', network: 'fuel', diameterMm: 300,
+      points: dedupe([storeOut, { x: bFuel.x, y: storeOut.y, z: storeOut.z }, { x: bFuel.x, y: storeOut.y, z: bFuel.z }, bFuel]),
+      fromPort: { elementId: 'demo-room-storage', portId: 'demo-storage-out-1' },
+      toPort: { elementId: 'demo-boiler-b', portId: 'fuel-in' },
+    },
+    {
+      ...base('demo-route-flue-b', 'Rökgasrör panna B till skorsten (Alt B)', 'layer-flue', 'demo-alt-b'),
+      type: 'route', network: 'flue-gas', diameterMm: 400,
+      points: dedupe([bFlue, { x: bFlue.x, y: bFlue.y, z: Math.max(bFlue.z, 2300) }, { x: chimney.x, y: bFlue.y, z: Math.max(bFlue.z, 2300) }, { x: chimney.x, y: chimney.y, z: Math.max(bFlue.z, 2300) }, chimney]),
+      fromPort: { elementId: 'demo-boiler-b', portId: 'flue-gas-out' },
+      toPort: { elementId: 'demo-chimney', portId: 'flue-gas-in' },
+    },
+  ].map((r) => Element.parse(r));
+  for (const r of routes) project.elements[r.id] = r;
 }

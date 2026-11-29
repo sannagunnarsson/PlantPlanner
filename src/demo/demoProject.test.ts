@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Project } from '@/domain/schema';
+import { Project, StorageConfig } from '@/domain/schema';
+import { pointPolygonRelation } from '@/geometry';
 import { createDemoProject } from './demoProject';
 
 describe('createDemoProject', () => {
@@ -56,5 +57,22 @@ describe('createDemoProject', () => {
       return a.x !== b.x && a.y !== b.y;
     });
     expect(hasAngledEdge).toBe(true);
+  });
+
+  it('has a valid demo storage config with the output on the storage outline', () => {
+    const project = createDemoProject();
+    const room = project.elements['demo-room-storage'];
+    expect(room?.type).toBe('room');
+    if (room?.type !== 'room') return;
+    const cfg = StorageConfig.parse(room.storage);
+    expect(cfg.fuel.moisturePercentWetBasis).toBe(35);
+    expect(cfg.fuel.bulkDensityKgPerM3).toBe(250);
+    expect(cfg.features.pushFloor).toBe(true);
+    expect(cfg.outputs).toHaveLength(1);
+    expect(cfg.refillOpenings).toHaveLength(1);
+    const out = cfg.outputs[0]!;
+    expect(out.position.z).toBeCloseTo(900, -2);
+    expect(pointPolygonRelation(out.position, room.outline, 300)).not.toBe('outside');
+    expect(pointPolygonRelation(cfg.refillOpenings[0]!.position, room.outline, 300)).not.toBe('outside');
   });
 });

@@ -25,7 +25,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'opening', key: 'O', icon: DoorOpen, implemented: false },
   { id: 'obstacle', key: 'B', icon: Columns2, implemented: false },
   { id: 'component', key: 'C', icon: Box, implemented: false },
-  { id: 'route', key: 'P', icon: Spline, implemented: false, plannedMilestone: 3 },
+  { id: 'route', key: 'P', icon: Spline, implemented: false },
   { id: 'measure', key: 'M', icon: Ruler, implemented: false },
   { id: 'dimension', key: 'D', icon: RulerDimensionLine, implemented: false },
 ];

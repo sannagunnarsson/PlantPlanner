@@ -36,6 +36,8 @@
 ## Next: Milestone 3 – Industrial systems
 Route tool (manual routes snapped to ports, network colours), port compatibility, route metrics (lengths, bends, elevation, inclination), fuel storage module UI (storage calc), component definition editor (user-defined types), demo Alt B fuel/flue routes.
 
+- Storage module (M3): `src/ui/storage/` (StorageSection, storageCalc.ts wraps computeFuel+computeStorage), `src/render2d/StorageOverlay.tsx`, i18n `stor.*`, demo storage config on `demo-room-storage`. Results are estimates, not validated simulation; extraction features do not change volume (dead volume does). Needs mounting in PropertyGrid (room case) and Viewport2D; not browser-checked.
+
 ## Known issues
 - Wall endpoints are not linked: editing one wall does not move connected walls (no join/corner clean-up).
 - Modify coordinates are rounded to 0.001 mm, so distribute gaps are equal only to that precision.
@@ -47,3 +49,11 @@ Route tool (manual routes snapped to ports, network colours), port compatibility
 - Esc in command line cancels the whole in-progress chain (Backspace removes one point).
 - PDF import not browser-verified by QA; perpendicular/port/centre snaps covered by unit tests only.
 - Demo Alternative B lacks fuel conveyor and flue route.
+
+## Milestone 3
+- Networks (engineering agent): `src/networks/` ports (listWorldPorts/findWorldPort), compat (canConnect), routes (routeMetrics, checkRoute/checkAllRoutes, ruleIds `route.*`, i18n `net.issue.*`), follow (reattachRoutes, called from move/rotate/mirror/align/distribute/updateElement; storage outputs now move/rotate/mirror with their room).
+- Route checks are geometric only (centreline vs wall/obstacle/component prisms; wall openings not subtracted); fuel >45 deg and flue downslope are 'unverified'. Locked routes do not follow equipment and report `route.endpoint-detached`. Tests: networks/networks.test.ts.
+- Component library editor (UI agent): `src/ui/library/` (LibraryPanel in the Library tab, tabbed ComponentEditor modal, PlanPreview, pure editorModel/typesFile), commands in `src/commands/library.ts` (update/duplicate/delete-guarded/listUsages/setComponentDefinitions), keys `lib.*`. Types file `{format:'plantplanner-component-types',version:1,definitions}` with replace/copy/skip on id collision.
+- Editing a type updates all placed instances; delete is refused while used (notice). Built-in demo types get "Kopiera till projekt och redigera"; boiler technical keys are pre-listed empty (source unknown, "saknas"). Tests: commands/library.test.ts, ui/library/*.test.ts, e2e/m3-library.spec.ts. Browser-checked editor (Ports + Tech tabs, 1600x960); not checked by eye: import dialog, Zones/Cost tabs, file download.
+- Route tool (CAD route agent): `src/render2d/tools/route/` (keyword network or start on a port, "d"/"z" options, "=" same XY for risers, port attach via `findPortAt`/`decideAttach`, one command per route, ortho on while active), route/port drawing in ElementViews (flow arrows, risers, z labels from zoom 0.1 px/mm, hollow/filled ports incl. storage outputs), `src/ui/props/RouteProps.tsx` (needs the PropertyGrid hook-up), keys in `locales/route.ts` merged by networks.ts.
+- Route limits: network must be chosen (or port-started) before the first point; ending on a port finishes the route; no snapping to the route's own earlier points; browser-checked via Playwright screenshots only; e2e/m3-route.spec.ts (UI metric asserts run once RouteProps is hooked up).

@@ -2,6 +2,7 @@
  * 2D plan viewport (SVG, decision #1). World geometry sits in one <g transform> (mm, Y up);
  * overlays that must stay pixel-sized (grips, snap marker, selection box) are drawn in screen space.
  */
+import { StorageOverlay } from './StorageOverlay';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import type { Element, Id, OpeningElement, Vec2, WallElement } from '@/domain/schema';
 import { useProjectStore } from '@/store/projectStore';
@@ -798,6 +799,7 @@ export function Viewport2D() {
           {scene && project && (
             <>
               <ElementLayers els={staticEls} openingsByWall={scene.openingsByWall} hostWalls={project.elements} />
+              <StorageOverlay project={project} scale={cam.scale} isolateIds={isolateIds} />
               {movingEls.length > 0 && (
                 <g transform={`translate(${delta.x} ${delta.y})`}>
                   <ElementLayers els={movingEls} openingsByWall={scene.openingsByWall} hostWalls={project.elements} />

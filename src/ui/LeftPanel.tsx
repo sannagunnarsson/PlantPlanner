@@ -1,5 +1,4 @@
-import { builtinDefinitions } from '@/library/builtinDefinitions';
-import { addComponentDefinition } from '@/commands/library';
+import { LibraryPanel } from './library/LibraryPanel';
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, LockOpen } from 'lucide-react';
 import { useT, translate } from '@/i18n';
@@ -11,7 +10,6 @@ import { useShellStore, type LeftTab } from './shellStore';
 import { setLayerLocked, setLayerVisible } from './layerCommands';
 import { layerName } from './layerNames';
 import { inActiveAlternative } from '@/commands/visibility';
-import { requestTool } from './tools';
 
 const TYPE_ORDER: ElementType[] = ['room', 'wall', 'opening', 'obstacle', 'component', 'route', 'dimension', 'reference-image'];
 
@@ -142,57 +140,7 @@ function ProjectTree() {
 }
 
 function Library() {
-  const t = useT();
-  const project = useProjectStore((s) => s.project);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-
-  const groups = useMemo(() => {
-    const m = new Map<string, NonNullable<typeof project>['componentDefinitions'][string][]>();
-    // Project types first, then built-in (fictional demo) types not yet copied into the project.
-    const own = project?.componentDefinitions ?? {};
-    const all = [...Object.values(own), ...builtinDefinitions().filter((b) => !own[b.id])];
-    for (const d of all) {
-      const a = m.get(d.category) ?? [];
-      a.push(d);
-      m.set(d.category, a);
-    }
-    return Array.from(m.entries());
-  }, [project]);
-
-  if (!project) return <div className="pp-empty">{t('shell.noProject')}</div>;
-  if (!groups.length) return <div className="pp-empty">{t('shell.lib.empty')}</div>;
-
-  return (
-    <div>
-      {groups.map(([cat, defs]) => (
-        <div key={cat}>
-          <div className="pp-row pp-group-head" style={{ paddingLeft: 6 }} onClick={() => setCollapsed((s) => { const n = new Set(s); if (!n.delete(cat)) n.add(cat); return n; })}>
-            {collapsed.has(cat) ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
-            <span className="pp-label">{t(`shell.cat.${cat}`)}</span><span className="pp-count">{defs.length}</span>
-          </div>
-          {!collapsed.has(cat) && defs.map((d) => {
-            return (
-              <button
-                key={d.id} type="button" title={d.name}
-                className="pp-row" data-testid={`lib-${d.id}`}
-                style={{ width: '100%', border: 0, background: undefined, paddingLeft: 24, textAlign: 'left', cursor: 'pointer' }}
-                onClick={() => {
-                  // Built-in types are copied into the project on first use so the project stays self-contained.
-                  if (!project.componentDefinitions[d.id]) useProjectStore.getState().execute(addComponentDefinition(d));
-                  useUiStore.getState().setPlacingDefinition(d.id);
-                  requestTool('component');
-                }}
-              >
-                <span className="pp-label">{d.name}</span>
-                {!project.componentDefinitions[d.id] && <span className="pp-count" title={t('shell.lib.builtinHint')}>{t('shell.lib.builtin')}</span>}
-                <span className="pp-count">{d.widthMm}×{d.depthMm}</span>
-              </button>
-            );
-          })}
-        </div>
-      ))}
-    </div>
-  );
+  return <LibraryPanel />;
 }
 
 function Layers() {

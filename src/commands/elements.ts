@@ -6,6 +6,7 @@
  */
 import type { Command } from '@/store/projectStore';
 import type { Element, Id, Project, Vec2 } from '@/domain/schema';
+import { reattachRoutes } from '@/networks/follow';
 
 export function newId(prefix = 'el'): string {
   return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
@@ -63,6 +64,7 @@ export function updateElement(id: Id, patch: Partial<Element>, label = 'Edit pro
       const onlyLock = Object.keys(patch).every((k) => k === 'locked' || k === 'hidden');
       if (!onlyLock && !isEditable(d, el)) return;
       Object.assign(el, patch);
+      if (el.type === 'component' || el.type === 'room') reattachRoutes(d, [id]);
     },
   };
 }
@@ -84,6 +86,7 @@ export function moveElements(ids: Id[], delta: Vec2): Command {
         switch (el.type) {
           case 'room':
             el.outline.forEach(add);
+            el.storage?.outputs.forEach((o) => add(o.position));
             break;
           case 'wall':
             add(el.start);
@@ -105,6 +108,7 @@ export function moveElements(ids: Id[], delta: Vec2): Command {
             break; // parametric on host wall
         }
       }
+      reattachRoutes(d, ids);
     },
   };
 }

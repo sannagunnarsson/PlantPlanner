@@ -8,9 +8,11 @@ import type {
   Asset, ComponentDefinition, ComponentElement, DimensionElement, ObstacleElement, OpeningElement, ReferenceImageElement,
   RoomElement, RouteElement, WallElement, Vec2,
 } from '@/domain/schema';
-import { area, boundingBox, centroid, componentFootprint, componentTransform, normalizeAngleDeg, openingWorld, portWorld, zoneWorldPolygon, perp, scale as vscale, add } from '@/geometry';
+import { angleDeg, area, boundingBox, centroid, componentFootprint, componentTransform, normalizeAngleDeg, openingWorld, portWorld, zoneWorldPolygon, perp, scale as vscale, add } from '@/geometry';
 import { formatNumber, t } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
+import { useProjectStore } from '@/store/projectStore';
+import type { NetworkKind, Vec3 } from '@/domain/schema';
 import { CATEGORY_COLOR, NETWORK_COLOR, pathOf, phaseStyle, pts } from './drawStyle';
 import { componentSize, dimensionGeom, doorGeom, wallPieces } from './shapes';
 
@@ -70,6 +72,42 @@ export function useLang() {
   return useUiStore((s) => s.language);
 }
 
+/** element id -> connected port ids (from route fromPort/toPort), cached per `elements` object. */
+const connectedCache = new WeakMap<object, Map<string, string[]>>();
+function connectedPorts(elements: Record<string, { type: string }>): Map<string, string[]> {
+  let m = connectedCache.get(elements);
+  if (m) return m;
+  m = new Map();
+  for (const e of Object.values(elements)) {
+    if (e.type !== 'route') continue;
+    for (const r of [(e as RouteElement).fromPort, (e as RouteElement).toPort]) {
+      if (!r) continue;
+      const l = m.get(r.elementId);
+      if (l) l.push(r.portId);
+      else m.set(r.elementId, [r.portId]);
+    }
+  }
+  connectedCache.set(elements, m);
+  return m;
+}
+
+/** Port ids of `elementId` that a route is attached to; a stable string so renders only change when it does. */
+export function useConnectedPortKey(elementId: string): string {
+  return useProjectStore((s) => (s.project ? (connectedPorts(s.project.elements).get(elementId) ?? []).slice().sort().join('|') : ''));
+}
+
+/** Port marker: direction tick + circle in the network colour; filled when connected, hollow when free. */
+export function PortGlyph({ at, direction, network, connected }: { at: Vec2; direction: { x: number; y: number }; network: NetworkKind; connected: boolean }) {
+  const c = NETWORK_COLOR[network];
+  const dl = Math.hypot(direction.x, direction.y);
+  return (
+    <ScreenFrame at={at}>
+      {dl > 1e-6 && <line x1={0} y1={0} x2={(direction.x / dl) * 9} y2={(-direction.y / dl) * 9} stroke={c} strokeWidth={1.5} />}
+      <circle r={3.5} fill={connected ? c : 'var(--color-paper)'} stroke={c} strokeWidth={1.5} />
+    </ScreenFrame>
+  );
+}
+
 const ROOM_FILL: Record<RoomElement['roomKind'], { color: string; opacity: number }> = {
   room: { color: 'var(--color-accent)', opacity: 0.07 },
   storage: { color: 'var(--color-draw-fuel)', opacity: 0.1 },
@@ -87,6 +125,7 @@ export const RoomView = memo(function RoomView({ el }: { el: RoomElement }) {
   const m2 = area(el.outline) / 1e6;
   const bb = boundingBox(el.outline);
   const wMm = bb.maxX - bb.minX;
+  const connectedOut = new Set(useConnectedPortKey(el.id).split('|'));
   const d = pathOf([el.outline]);
   return (
     <g>
@@ -102,6 +141,9 @@ export const RoomView = memo(function RoomView({ el }: { el: RoomElement }) {
       />
       <FitLabel footprintMm={wMm} at={c} text={el.name} dy={-7} weight={500} color="var(--color-ink-2)" />
       <FitLabel footprintMm={wMm} at={c} text={`${formatNumber(lang, m2, 1)} m²`} dy={7} size={10} color="var(--color-ink-3)" />
+      {el.storage?.outputs.map((o) => (
+        <PortGlyph key={o.id} at={o.position} direction={o.direction} network="fuel" connected={connectedOut.has(o.id)} />
+      ))}
       {culvert && (
         <FitLabel footprintMm={wMm} at={c} text={t('canvas.elevation', { z: formatNumber(lang, el.floorElevationMm / 1000, 2) })} dy={20} size={10} color="var(--color-ink-3)" />
       )}
@@ -212,6 +254,7 @@ export const ComponentView = memo(function ComponentView({ el, def }: { el: Comp
   const r = Math.min(sz.widthMm, sz.depthMm) / 2;
   const label = el.name || def?.name || t('canvas.missingDef');
   const fb = boundingBox(componentFootprint(el, sz));
+  const connected = new Set(useConnectedPortKey(el.id).split('|'));
   const fpW = fb.maxX - fb.minX; // label sits at the footprint centre, so it must fit inside the footprint width
   return (
     <g>
@@ -236,30 +279,99 @@ export const ComponentView = memo(function ComponentView({ el, def }: { el: Comp
       </g>
       {def?.ports.map((p) => {
         const pw = portWorld(el, def, p);
-        const c = NETWORK_COLOR[p.network];
-        const dir = { x: pw.direction.x, y: pw.direction.y };
-        const dl = Math.hypot(dir.x, dir.y) || 1;
-        return (
-          <ScreenFrame key={p.id} at={pw.position}>
-            <line x1={0} y1={0} x2={(dir.x / dl) * 9} y2={(-dir.y / dl) * 9} stroke={c} strokeWidth={1.5} />
-            <circle r={3.5} fill="var(--color-paper)" stroke={c} strokeWidth={1.5} />
-          </ScreenFrame>
-        );
+        return <PortGlyph key={p.id} at={pw.position} direction={pw.direction} network={p.network} connected={connected.has(p.id)} />;
       })}
       <FitLabel footprintMm={fpW} at={el.position} text={label} weight={500} />
     </g>
   );
 });
 
+/** Networks whose flow direction equals the route point order. */
+const FLOW_ARROW: ReadonlySet<NetworkKind> = new Set<NetworkKind>(['water-supply', 'fuel', 'flue-gas']);
+/** Zoom (px/mm) from which elevation labels are drawn. */
+const ROUTE_LABEL_SCALE = 0.1;
+const ARROW_MIN_SEG_PX = 90;
+
+const zText = (lang: 'sv' | 'en', z: number) => `z ${z < 0 ? '−' : '+'}${formatNumber(lang, Math.abs(z), 0)}`;
+const samePlan = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y) < 0.5;
+
 export const RouteView = memo(function RouteView({ el }: { el: RouteElement }) {
+  const lang = useLang();
+  // Quarter-octave zoom band: arrows/labels re-evaluate only when the zoom changes noticeably.
+  const band = useUiStore((s) => Math.floor(Math.log2(s.camera.scale) * 4));
+  const scale = 2 ** (band / 4);
   const color = NETWORK_COLOR[el.network];
   const ps = phaseStyle(el.phase, color, false);
   const stroke = el.phase === 'demolish' ? ps.stroke : color;
-  const p = el.points.map((q) => ({ x: q.x, y: q.y }));
+  const pl = el.points;
+  const p = pl.map((q) => ({ x: q.x, y: q.y }));
+  const wide = `max(calc(1.5px / var(--zs)), ${el.diameterMm}px)`;
+  const labelsOn = scale >= ROUTE_LABEL_SCALE;
+
+  const risers: Array<{ at: Vec3; down: boolean; i: number }> = [];
+  for (let i = 0; i + 1 < pl.length; i++) {
+    if (samePlan(pl[i]!, pl[i + 1]!) && Math.abs(pl[i + 1]!.z - pl[i]!.z) > 0.5) risers.push({ at: pl[i]!, down: pl[i + 1]!.z < pl[i]!.z, i });
+  }
+  const riserStart = new Set(risers.map((r) => r.i));
+  const riserEnd = new Set(risers.map((r) => r.i + 1));
+
+  const arrows: Array<{ at: Vec2; deg: number; key: number }> = [];
+  if (FLOW_ARROW.has(el.network)) {
+    for (let i = 0; i + 1 < pl.length; i++) {
+      const a = pl[i]!;
+      const b = pl[i + 1]!;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len * scale >= ARROW_MIN_SEG_PX) arrows.push({ at: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, deg: angleDeg({ x: b.x - a.x, y: b.y - a.y }), key: i });
+    }
+  }
+
+  // Elevation labels: first point, last point, and every point whose z differs from the previous one (riser pairs share one label).
+  const labels: Array<{ at: Vec3; text: string }> = [];
+  if (labelsOn) {
+    for (let i = 0; i < pl.length; i++) {
+      if (riserEnd.has(i)) continue;
+      const q = pl[i]!;
+      const prev = pl[i - 1];
+      const next = pl[i + 1];
+      if (riserStart.has(i) && next) labels.push({ at: q, text: `${zText(lang, q.z)} → ${zText(lang, next.z).slice(2)}` });
+      else if (i === 0 || i === pl.length - 1 || !prev || Math.abs(prev.z - q.z) > 0.5) labels.push({ at: q, text: zText(lang, q.z) });
+    }
+  }
+
+  const first = pl[0];
+  const last = pl[pl.length - 1];
   return (
     <g strokeLinejoin="round" strokeLinecap="round" fill="none">
-      <polyline points={pts(p)} stroke={stroke} strokeOpacity={0.28} strokeWidth={el.diameterMm} />
+      <polyline points={pts(p)} stroke={stroke} strokeOpacity={0.28} style={{ strokeWidth: wide }} strokeWidth={el.diameterMm} />
       <polyline points={pts(p)} stroke={stroke} strokeWidth={el.phase === 'proposed' ? 2 : 1.5} strokeDasharray={ps.dash} vectorEffect={NS} />
+      {pl.slice(1, -1).map((q, i) =>
+        riserStart.has(i + 1) || riserEnd.has(i + 1) ? null : (
+          <ScreenFrame key={`b${i}`} at={q}>
+            <circle r={2.5} fill={stroke} stroke="none" />
+          </ScreenFrame>
+        ),
+      )}
+      {arrows.map((a) => (
+        <ScreenFrame key={`a${a.key}`} at={a.at} rotateDeg={-a.deg}>
+          <path d="M5 0L-4 3.5L-4 -3.5Z" fill={stroke} stroke="var(--color-paper)" strokeWidth={0.75} />
+        </ScreenFrame>
+      ))}
+      {risers.map((r) => (
+        <ScreenFrame key={`r${r.i}`} at={r.at}>
+          <circle r={5.5} fill="var(--color-paper)" stroke={stroke} strokeWidth={1.5} />
+          {r.down ? <path d="M-2.6 -2.6L2.6 2.6M2.6 -2.6L-2.6 2.6" stroke={stroke} strokeWidth={1.25} /> : <circle r={1.8} fill={stroke} stroke="none" />}
+        </ScreenFrame>
+      ))}
+      {[{ q: first, port: el.fromPort }, { q: last, port: el.toPort }].map(({ q, port }, i) =>
+        q && !port ? (
+          <ScreenFrame key={`e${i}`} at={q}>
+            <rect x={-3.5} y={-3.5} width={7} height={7} fill="var(--color-paper)" stroke={stroke} strokeWidth={1.25} />
+          </ScreenFrame>
+        ) : null,
+      )}
+      {labels.map((l, i) => (
+        <Label key={`l${i}`} at={l.at} text={l.text} dy={-13} size={10} color="var(--color-ink-2)" />
+      ))}
     </g>
   );
 });

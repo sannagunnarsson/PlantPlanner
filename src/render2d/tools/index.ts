@@ -5,4 +5,6 @@ import './draw';
 import './modify';
 // Measure / dimension / calibrate tools (agent C)
 import './measure';
+// Route tool (route agent)
+import './route';
 export {};

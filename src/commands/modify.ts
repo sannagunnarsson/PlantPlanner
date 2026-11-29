@@ -16,6 +16,7 @@ import {
 } from '@/geometry';
 import { isEditable, newId } from './elements';
 import { isElementVisible } from './visibility';
+import { reattachRoutes } from '@/networks/follow';
 
 type Doc = Project;
 
@@ -47,6 +48,7 @@ function mapPoints(el: Element, f: (p: Vec2) => Vec2): void {
   switch (el.type) {
     case 'room':
       el.outline.forEach(set);
+      el.storage?.outputs.forEach((o) => set(o.position));
       break;
     case 'wall':
       set(el.start);
@@ -71,6 +73,13 @@ function mapPoints(el: Element, f: (p: Vec2) => Vec2): void {
 
 function rotateInPlace(el: Element, pivot: Vec2, deg: number): void {
   mapPoints(el, (p) => rotate(p, deg, pivot));
+  if (el.type === 'room') {
+    for (const o of el.storage?.outputs ?? []) {
+      const v = rotate({ x: o.direction.x, y: o.direction.y }, deg);
+      o.direction.x = v.x;
+      o.direction.y = v.y;
+    }
+  }
   if (el.type === 'obstacle' || el.type === 'component' || el.type === 'reference-image') {
     el.rotationDeg = normalizeAngleDeg(el.rotationDeg + deg);
   }
@@ -92,9 +101,17 @@ function mirrorInPlace(el: Element, a: Vec2, b: Vec2): void {
   const axisDeg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
   mapPoints(el, (p) => reflectPoint(p, a, b));
   switch (el.type) {
-    case 'room':
+    case 'room': {
       el.outline = ensureCCW(el.outline);
+      const c = Math.cos(2 * (axisDeg * Math.PI) / 180);
+      const sn = Math.sin(2 * (axisDeg * Math.PI) / 180);
+      for (const o of el.storage?.outputs ?? []) {
+        const { x, y } = o.direction;
+        o.direction.x = c * x + sn * y;
+        o.direction.y = sn * x - c * y;
+      }
       break;
+    }
     case 'dimension':
       el.offsetMm = -el.offsetMm;
       break;
@@ -226,6 +243,7 @@ export function rotateElements(ids: Id[], pivot: Vec2, deg: number): Command {
         const el = d.elements[id];
         if (el && isEditable(d, el)) rotateInPlace(el, pivot, deg);
       }
+      reattachRoutes(d, ids);
     },
   };
 }
@@ -365,6 +383,7 @@ export function mirrorElements(ids: Id[], axisA: Vec2, axisB: Vec2, keepOriginal
         if (el.type === 'wall') walls.add(el.id);
       }
       flipHostedSwings(d, walls);
+      reattachRoutes(d, ids);
     },
   };
   return { command, newIds: Array.from(idMap.values()) };
@@ -529,6 +548,7 @@ export function alignElements(ids: Id[], mode: AlignMode, reference: 'first' | '
         }
         if (dx !== 0 || dy !== 0) translateInPlace(el, { x: dx, y: dy });
       }
+      reattachRoutes(d, ids);
     },
   };
 }
@@ -560,6 +580,7 @@ export function distributeElements(ids: Id[], axis: 'x' | 'y'): Command {
         if (shift !== 0) translateInPlace(it.el, axis === 'x' ? { x: shift, y: 0 } : { x: 0, y: shift });
         cursor += it.max - it.min + gap;
       }
+      reattachRoutes(d, ids);
     },
   };
 }

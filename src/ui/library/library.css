@@ -1,0 +1,50 @@
+/* Component type editor + library panel. Tokens only. */
+.lib-overlay { padding-top: 4vh; }
+.lib-dialog { width: 880px; max-width: calc(100vw - 32px); height: min(700px, 90vh); max-height: 90vh; }
+.lib-tabs { flex: none; }
+.lib-badge-err { margin-left: 4px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--color-danger); color: var(--color-paper); font-size: var(--text-xs); line-height: 14px; text-align: center; }
+.lib-banner { padding: 4px 12px; background: var(--color-accent-soft); color: var(--color-accent); border-bottom: 1px solid var(--color-rule); }
+.lib-body { flex: 1; min-height: 0; display: flex; }
+.lib-main { flex: 1; min-width: 0; overflow: auto; padding: 10px 12px; }
+.lib-aside { width: 250px; flex: none; border-left: 1px solid var(--color-rule); background: var(--color-chrome); padding: 8px; overflow: auto; }
+.lib-preview { margin: 0; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.lib-preview svg { background: var(--color-paper); border: 1px solid var(--color-rule); }
+.lib-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; align-items: start; }
+.lib-grid .is-wide { grid-column: 1 / -1; }
+.lib-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.lib-field.is-wide { flex: 2; }
+.lib-flabel { color: var(--color-ink-2); }
+.lib-ferr { font-size: var(--text-xs); }
+.lib-in { height: 22px; width: 100%; min-width: 0; box-sizing: border-box; padding: 0 5px; border: 1px solid var(--color-rule-strong); border-radius: var(--radius-sm); background: var(--color-paper); font: inherit; color: inherit; }
+.lib-in.is-num { text-align: right; font-variant-numeric: tabular-nums; }
+.lib-in.is-invalid { border-color: var(--color-danger); }
+.lib-in:disabled { color: var(--color-ink-3); background: var(--color-chrome); }
+.lib-ta { height: auto; padding: 4px 5px; resize: vertical; }
+.lib-hint { margin: 4px 0 8px; }
+.lib-toolbar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 6px; }
+.lib-row { border: 1px solid var(--color-rule); border-radius: var(--radius-sm); margin: 0 0 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lib-line { display: flex; gap: 8px; align-items: flex-end; }
+.lib-del { flex: none; margin-bottom: 0; }
+.lib-chips { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; }
+.lib-chip { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.lib-chip input { margin: 0; }
+.lib-warn { color: var(--color-warn); font-size: var(--text-xs); }
+.lib-demo { display: flex; align-items: center; gap: 6px; }
+.lib-table { width: 100%; border-collapse: collapse; }
+.lib-table th { text-align: left; font-weight: 500; color: var(--color-ink-2); padding: 0 4px 2px; }
+.lib-table td { padding: 2px 4px; border-top: 1px solid var(--color-rule); }
+.lib-docrow { margin-bottom: 6px; }
+.lib-foot-msg { margin-right: auto; align-self: center; }
+
+/* Library panel */
+.lib-head { display: flex; align-items: center; gap: 2px; padding: 3px 4px; border-bottom: 1px solid var(--color-rule); }
+.lib-head .lib-search { flex: 1; min-width: 0; height: 20px; }
+.lib-item { display: flex; align-items: center; height: 22px; padding-right: 2px; }
+.lib-item:hover { background: var(--color-chrome-2); }
+.lib-item > .lib-main-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; height: 22px; padding: 0 4px 0 24px; border: 0; background: transparent; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.lib-item .lib-acts { display: none; gap: 0; flex: none; }
+.lib-item:hover .lib-acts, .lib-item:focus-within .lib-acts { display: inline-flex; }
+.lib-item:hover .lib-dim, .lib-item:focus-within .lib-dim { display: none; }
+.lib-item .lib-acts .pp-btn { color: var(--color-ink-2); }
+.lib-ellip { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-collide { max-height: 280px; overflow: auto; }

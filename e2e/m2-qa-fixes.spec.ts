@@ -102,7 +102,7 @@ test('obstacle defaults to kind Hinder with a numbered name; keyword makes a col
   await expect(page.getByRole('textbox', { name: 'Namn' })).toHaveValue('Pelare 1');
 });
 
-test('snap popover toggles snap types and angle step; planned route tooltip names milestone 3', async ({ page }) => {
+test('snap popover toggles snap types and angle step; route tool is enabled', async ({ page }) => {
   await newProject(page);
   await page.getByTestId('status-snap').click();
   const pop = page.getByTestId('snap-popover');
@@ -112,7 +112,7 @@ test('snap popover toggles snap types and angle step; planned route tooltip name
   await expect(pop.getByTestId('snap-nearest')).toBeChecked();
   await page.keyboard.press('Escape');
   await expect(pop).toHaveCount(0);
-  await expect(page.getByTestId('tool-route')).toHaveAttribute('title', /milstolpe 3/);
+  await expect(page.getByTestId('tool-route')).toBeEnabled();
   await expect(page.getByTestId('tool-obstacle')).toBeVisible();
 });
 
