@@ -259,6 +259,8 @@ export default function Viewport3D() {
   const t = useT();
   const items = useSceneItems();
   const [webgl] = useState(hasWebGL);
+  // WebGL context creation + first frame take a moment; show a loading note until then.
+  const [ready, setReady] = useState(false);
   const down = useRef<{ x: number; y: number } | null>(null);
   const paper = useMemo(() => tokenColor('--color-paper'), []);
   const gridMinor = useMemo(() => tokenColor('--color-draw-grid-major'), []);
@@ -274,9 +276,11 @@ export default function Viewport3D() {
       onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY }; }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {webgl && !ready && <div className="pp-v3d-loading" data-testid="v3d-loading">{t('v3d.loading')}</div>}
       {webgl ? (
         <Canvas
           frameloop="demand"
+          onCreated={() => requestAnimationFrame(() => requestAnimationFrame(() => setReady(true)))}
           dpr={[1, 2]}
           gl={{ antialias: true, localClippingEnabled: false }}
           camera={{ fov: 40, near: 0.05, far: 2000, position: [20, 15, 20] }}

@@ -34,6 +34,7 @@
 - M2 QA fixes (round 2): group click-select keeps the whole group (pointerup uses expandGroups); reference-image warning is its own wrapping block; Esc in the command line forwards to the tool (one Esc = one step, then exit to select); obstacle in toolbar (B) and Rita menu, Kalibrera in Verktyg menu; status-bar snap popover (per-type checkboxes + angle step); isolate bar on canvas + status badge; typed dimension offset keeps its sign (positive = left of a→b); `roundMm`/`roundVec` (0.001 mm) in draw builders and modify commands; obstacle defaults to kind 'obstacle' named "Hinder N" (keyword pelare/balk/... changes kind and name); planned tooltips per tool via `plannedMilestone` (route = 3); label halos on dimension/measure text; new snap glyphs. Wall endpoints are not linked (DECISIONS #10, `hjälp`). Tests: e2e/m2-qa-fixes.spec.ts. Browser-checked in the Browser pane at 1600x960: items 2, 5, 6, 11, 12 (endpoint glyph only), 13.
 
 ## Known issues
+- 3D: perspective camera only (Top view shows perspective), no wall corner joins, doors drawn as translucent panes, dimensions/reference images not in 3D, section settings not saved; issue markers in 2D are not clickable.
 - Route obstacle check evaluates one opening at a time (a pipe through two adjacent openings is not merged); issue rows without a location select but do not zoom.
 - Route network must be chosen (keyword, port or System menu) before the first free point.
 - Wall endpoints are not linked: editing one wall does not move connected walls (no join/corner clean-up).
@@ -59,5 +60,14 @@
 - QA (independent, round 1): storage numbers and route metrics verified by hand; 7 findings fixed (alternative switching, raw id in messages, network picker, issue count, truncated storage labels, storage group naming). Tests: 234 unit, 30 e2e (e2e/m3-qa-fixes.spec.ts).
 - Not verified by hand: route start/end on ports in the browser (e2e only), library import/export dialogs, Zones/Cost tabs.
 
-## Next: Milestone 4 – 3D and geometry analysis
-Synchronized R3F 3D view (2D/3D/split), sections, layout collision/clearance/access analysis feeding the shared Issue model and an issue inspector, 2D/3D selection sync.
+## Milestone 4 – 3D and geometry analysis (DONE, QA round 1 fixed 2026-11-29)
+- 3D (`src/render3d/`): pure `sceneModel.ts` (Project -> shape descriptors; `toThree` maps model (x,y,z) mm -> three (x,z,-y) m), walls split around openings, floor slabs (culvert below ground), components box/elliptic cylinder, obstacles, routes as tubes in network colours, ports, zones (toggle). Lazy-loaded `Viewport3D` (958 kB chunk, 255 kB gzip) with orbit, fit, presets Iso/Topp/Front/Sida, shared selection/hover with 2D, phase styling, loading note until the first frame. Sections: horizontal cut + one vertical plane (X/Y, flip) via clipping planes; cut faces are a flat back-face fill, not true capping.
+- Layout analysis (`src/analysis/layout.ts`, `analyzeAll` in index.ts): layout.collision (3D prisms; walls split around openings), door-blocked, headroom (chimneys/ducts exempt), outside-room (union of rooms), zone-blocked (zones may overlap zones), door-swing (quarter circle r = width), access (100 mm grid flood fill from doors; ACCESS_CORRIDOR_MM = 600 and 2000 mm walking height are assumptions), no-door (missing-info), clearance-unverified (one per proposed boiler). ~5 ms on the demo.
+- Access limits: needs ~600 mm + one cell to find a corridor; grown obstacles keep square corners; no stairs/steps; routes not obstacles; zones reached only from doors of their own room; cylinders treated as boxes.
+- Issue inspector (`src/ui/IssuesTab.tsx`, `src/ui/issues/`): severity/source filters with counts, only-selection, marker toggle, row click selects + zooms 2D, Up/Down/Enter, element chips; `src/render2d/IssueOverlay.tsx` markers + focused outline; Analys > Kontrollera layout.
+- Demo: fuel feed passes a dedicated wall opening; door moved north (offset 5600). Demo issues per alternative: clearance-unverified + flue Ø300/Ø400 reducer.
+- QA (independent, round 1): no blockers/majors; rules verified with scripted scenarios (collision, headroom, outside-room, zone, door swing, access 500 vs 700 mm). Fixed: demo door-blocked, 3D blank on first load (loading note), section toolbar shift. Tests: 298 unit, 37 e2e.
+- Not verified: orbit feel, route z/colour detail at high resolution, isolate/layer-hidden in 3D, lag while dragging with 3D open.
+
+## Next: Milestone 5 – Engineering and economics
+Energy/fuel/lifecycle comparison of alternatives in the UI (boiler parameters, demand profile, monthly energy balance, NPV/LCOH/payback/sensitivity) with traces and limitations; storage autonomy linked to the selected boiler.

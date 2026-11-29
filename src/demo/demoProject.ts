@@ -112,17 +112,29 @@ function buildElements(): Element[] {
     wall('demo-wall-storage-east', 'Lager öster', v2(15000, 0), v2(15000, 7000), 300, 'betong'),
     wall('demo-wall-storage-north', 'Lager norr', v2(15000, 7000), v2(9000, 7000), 300, 'betong'),
 
-    // Door in the shared wall (offset measured from wall start (9000,0)). The fuel feed passes through it.
+    // Door in the shared wall (offset measured from wall start (9000,0)), north of the fuel feed.
     {
       ...meta('demo-door-shared', 'Dörr pannrum–lager', EXISTING_BUILDING),
       type: 'opening',
       hostWallId: 'demo-wall-shared',
       openingKind: 'door',
-      offsetAlongMm: 3500, // centred on the fuel feed line y = 3500
+      offsetAlongMm: 5600,
       widthMm: 900,
       heightMm: 2100,
       sillHeightMm: 0,
       swing: 'right-in',
+    },
+
+    // Fuel feed opening in the shared wall, centred on the feed line y = 3500 (conveyor and Alt B feed pass here).
+    {
+      ...meta('demo-fuel-opening', 'Genomföring bränslematning', EXISTING_BUILDING),
+      type: 'opening',
+      hostWallId: 'demo-wall-shared',
+      openingKind: 'opening',
+      offsetAlongMm: 3500,
+      widthMm: 800,
+      heightMm: 1000,
+      sillHeightMm: 400,
     },
 
     // Existing wall penetration for the ventilation duct (y = 6500 crosses the angled wall 625 mm from its start).

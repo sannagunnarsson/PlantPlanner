@@ -65,3 +65,14 @@ test('selection made in the explorer survives switching to 3D and back', async (
   await viewModeButton(page, 'Delad').click();
   await expect(page.getByTestId('tree-el-demo-boiler-a')).toHaveAttribute('aria-selected', 'true');
 });
+
+test('3D loading note clears after the first frame; cut-height field stays in place when off', async ({ page }) => {
+  await loadDemo(page);
+  await viewModeButton(page, '3D').click();
+  await expect(page.getByTestId('viewport-3d').locator('canvas')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('v3d-loading')).toHaveCount(0, { timeout: 20_000 });
+  const cut = page.getByTestId('v3d-cut-height');
+  await expect(cut).toBeDisabled();
+  await page.getByTestId('v3d-hsection').click();
+  await expect(cut).toBeEnabled();
+});

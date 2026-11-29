@@ -8,7 +8,7 @@ import { useView3DStore } from './view3dStore';
 const PRESETS: ViewPreset[] = ['iso', 'top', 'front', 'side'];
 
 /** Integer mm field committing on Enter/blur. */
-function MmInput({ value, onCommit, label, testId }: { value: number; onCommit: (v: number) => void; label: string; testId: string }) {
+function MmInput({ value, onCommit, label, testId, disabled = false }: { value: number; onCommit: (v: number) => void; label: string; testId: string; disabled?: boolean }) {
   const [text, setText] = useState(String(Math.round(value)));
   useEffect(() => setText(String(Math.round(value))), [value]);
   const commit = () => {
@@ -23,6 +23,7 @@ function MmInput({ value, onCommit, label, testId }: { value: number; onCommit: 
       aria-label={label}
       title={label}
       data-testid={testId}
+      disabled={disabled}
       value={text}
       onChange={(e) => setText(e.target.value)}
       onBlur={commit}
@@ -75,9 +76,8 @@ export function Toolbar3D({ items }: { items: SceneItem[] }) {
       >
         <ScissorsLineDashed size={15} strokeWidth={1.75} />
       </button>
-      {section.horizontal.enabled && (
-        <MmInput value={section.horizontal.heightMm} label={t('v3d.cutHeight')} testId="v3d-cut-height" onCommit={(v) => setHorizontal({ heightMm: v })} />
-      )}
+      {/* Always rendered (disabled when off) so the toolbar does not shift. */}
+      <MmInput value={section.horizontal.heightMm} label={t('v3d.cutHeight')} testId="v3d-cut-height" disabled={!section.horizontal.enabled} onCommit={(v) => setHorizontal({ heightMm: v })} />
       <div className="pp-v3d-sep" />
       <button
         type="button" className="pp-btn pp-icon-btn" aria-pressed={section.vertical.enabled} title={t('v3d.vsectionHint')} aria-label={t('v3d.vsection')}
