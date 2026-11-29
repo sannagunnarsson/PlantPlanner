@@ -1,19 +1,52 @@
-import { useEffect, useRef } from 'react';
-import { Maximize, Lock, LockOpen, EyeOff, Trash2 } from 'lucide-react';
-import { t } from '@/i18n';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Maximize, Lock, LockOpen, EyeOff, Trash2, RotateCw, Copy, FlipHorizontal2, Group, Ungroup, Focus } from 'lucide-react';
+import { t, useT } from '@/i18n';
+import { useUiStore } from '@/store/uiStore';
+import { requestTool } from '@/ui/tools';
+import { groupSelection, rotateSelectionBy, selectionHasGroup, toggleIsolate, ungroupSelection } from '@/ui/modifyActions';
 
 export interface MenuItem {
   key: string;
   label: string;
-  icon: 'fit' | 'lock' | 'unlock' | 'hide' | 'delete';
+  icon: 'fit' | 'lock' | 'unlock' | 'hide' | 'delete' | 'rotate' | 'copy' | 'mirror' | 'group' | 'ungroup' | 'isolate';
   disabled?: boolean;
   onSelect: () => void;
 }
 
-const ICONS = { fit: Maximize, lock: Lock, unlock: LockOpen, hide: EyeOff, delete: Trash2 };
+const ICONS = {
+  fit: Maximize, lock: Lock, unlock: LockOpen, hide: EyeOff, delete: Trash2,
+  rotate: RotateCw, copy: Copy, mirror: FlipHorizontal2, group: Group, ungroup: Ungroup, isolate: Focus,
+};
 
-export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
+/** Modify actions appended to the menu when something is selected (they read the stores themselves). */
+function useModifyItems(): MenuItem[] {
+  const tt = useT();
+  const selection = useUiStore((s) => s.selection);
+  const isolating = useUiStore((s) => s.isolateIds.length > 0);
+  const has = selection.length > 0;
+  const grouped = has && selectionHasGroup();
+  return [
+    { key: 'rotate90', icon: 'rotate', label: tt('mod.menu.rotate90'), disabled: !has, onSelect: () => rotateSelectionBy(90) },
+    { key: 'copy', icon: 'copy', label: tt('shell.tool.copy'), disabled: !has, onSelect: () => void requestTool('copy') },
+    { key: 'mirror', icon: 'mirror', label: tt('shell.tool.mirror'), disabled: !has, onSelect: () => void requestTool('mirror') },
+    grouped
+      ? { key: 'ungroup', icon: 'ungroup', label: tt('mod.menu.ungroup'), onSelect: ungroupSelection }
+      : { key: 'group', icon: 'group', label: tt('mod.menu.group'), disabled: selection.length < 2, onSelect: groupSelection },
+    { key: 'isolate', icon: 'isolate', label: isolating ? tt('mod.menu.isolateEnd') : tt('mod.menu.isolate'), disabled: !has && !isolating, onSelect: toggleIsolate },
+  ];
+}
+
+export function ContextMenu({ x, y, items: baseItems, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  const items = [...baseItems, ...useModifyItems()];
+  // The viewport only reserves room for the base items: keep the longer menu inside its host.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const host = el?.offsetParent as HTMLElement | null;
+    if (!el || !host) return;
+    const over = el.offsetTop + el.offsetHeight - host.clientHeight + 4;
+    if (over > 0) el.style.top = `${Math.max(0, el.offsetTop - over)}px`;
+  }, [items.length]);
   useEffect(() => {
     const down = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) onClose();

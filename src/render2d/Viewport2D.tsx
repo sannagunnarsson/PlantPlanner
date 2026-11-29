@@ -8,9 +8,16 @@ import { useProjectStore } from '@/store/projectStore';
 import { useUiStore } from '@/store/uiStore';
 import { isEditable, moveElements, setHidden, setLocked } from '@/commands/elements';
 import { deleteSelection } from '@/ui/selectionActions';
-import { buildSnapCandidates, findSnap, type SnapCandidates, type SnapResult } from '@/geometry';
+import { expandGroups } from '@/commands/modify';
+import { angleDeg, applyOrthoAndAngle, buildSnapCandidates, dist, findSnap, type SnapCandidates, type SnapResult } from '@/geometry';
 import { registerCommandHandler } from '@/ui/commandLine';
-import { t } from '@/i18n';
+import { useShellStore } from '@/ui/shellStore';
+import { formatNumber, t } from '@/i18n';
+import { getToolFactory } from './tools/registry';
+import type { InteractiveTool, ToolContext, ToolPoint } from './tools/types';
+import { useToolPrompt } from './tools/promptStore';
+import { HELP_KEYS, isHelpCommand } from './tools/draw/help';
+import { moveReference, snappedMoveDelta } from './moveSnap';
 import { Grid } from './Grid';
 import {
   ComponentView, DimensionView, ObstacleView, OpeningView, ReferenceImageView, RoomView, RouteView, WallView,
@@ -45,6 +52,52 @@ function registerZoomCommands() {
 let unregisterZoom: (() => void) | null = null;
 if (!unregisterZoom) unregisterZoom = registerZoomCommands();
 if (import.meta.hot) import.meta.hot.dispose(() => unregisterZoom?.());
+
+// ---- interactive tool host --------------------------------------------------------------------
+/** The active InteractiveTool and a fresh-context factory, set by the mounted viewport. */
+const toolHost: { current: { tool: InteractiveTool; ctx: () => ToolContext } | null } = { current: null };
+
+/** Forward a key (Enter/Escape/Backspace/Tab/' ') to the active tool. Returns true if handled. */
+export function forwardToolKey(key: string): boolean {
+  const h = toolHost.current;
+  if (!h?.tool.onKey) return false;
+  const ctx = h.ctx();
+  const handled = h.tool.onKey(key, ctx);
+  ctx.refresh();
+  return handled;
+}
+
+/** True while a registered interactive tool is active in the viewport. */
+export const hasActiveTool = (): boolean => !!toolHost.current;
+
+// Command line: `hjälp`/`help`, then the active tool's typed input (coordinates, options).
+let unregisterTool: (() => void) | null = null;
+if (!unregisterTool) {
+  unregisterTool = registerCommandHandler((input, cctx) => {
+    if (isHelpCommand(input)) {
+      for (const k of HELP_KEYS) cctx.print(t(k));
+      return true;
+    }
+    const h = toolHost.current;
+    if (!h?.tool.onInput) return false;
+    const ctx = h.ctx();
+    const used = h.tool.onInput(input, ctx);
+    if (used) ctx.refresh();
+    return used;
+  });
+}
+if (import.meta.hot) import.meta.hot.dispose(() => unregisterTool?.());
+
+const LAYER_FOR: Record<Element['type'], string> = {
+  wall: 'layer-building', room: 'layer-building', opening: 'layer-building', obstacle: 'layer-building',
+  component: 'layer-equipment', dimension: 'layer-annotation', 'reference-image': 'layer-reference', route: 'layer-equipment',
+};
+
+function inField(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
+}
 
 // ---- layers -----------------------------------------------------------------------------------
 const ElementLayers = memo(function ElementLayers({ els, openingsByWall, hostWalls }: {
@@ -90,7 +143,8 @@ type Drag =
   | { kind: 'pan'; last: Vec2 }
   | { kind: 'pending'; startScreen: Vec2; startWorld: Vec2; hit: Id | null; additive: boolean; backdrop?: boolean }
   | { kind: 'move'; grab: Vec2; ref: Vec2; ids: Id[]; cands: SnapCandidates; delta: Vec2 }
-  | { kind: 'box'; startScreen: Vec2; startWorld: Vec2; additive: boolean };
+  | { kind: 'box'; startScreen: Vec2; startWorld: Vec2; additive: boolean }
+  | { kind: 'tool' };
 
 const ZERO: Vec2 = { x: 0, y: 0 };
 
@@ -106,6 +160,8 @@ export function Viewport2D() {
   const highlightIds = useUiStore((s) => s.highlightIds);
   const gridMm = useUiStore((s) => s.snap.gridSizeMm);
   const tool = useUiStore((s) => s.tool);
+  const isolateIds = useUiStore((s) => s.isolateIds);
+  useUiStore((s) => s.placingDefinitionId); // component tool preview/prompt
   useUiStore((s) => s.language); // re-render labels on language change
 
   const hostRef = useRef<HTMLDivElement>(null);
@@ -125,6 +181,10 @@ export function Viewport2D() {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const statusTimer = useRef<number>(0);
+  const activeTool = useRef<InteractiveTool | null>(null);
+  const lastToolPoint = useRef<ToolPoint | null>(null);
+  const spaceUsedForPan = useRef(false);
+  const [, setToolTick] = useState(0);
 
   const flash = useCallback((text: string) => {
     setStatus(text);
@@ -179,7 +239,10 @@ export function Viewport2D() {
   // ---- derived scene
   const scene = useMemo(() => {
     if (!project) return null;
-    const visible = Object.values(project.elements).filter((e) => isElementVisible(project, e));
+    const iso = isolateIds.length ? new Set(isolateIds) : null;
+    const visible = Object.values(project.elements).filter(
+      (e) => isElementVisible(project, e) && (!iso || iso.has(e.id) || (e.type === 'opening' && iso.has(e.hostWallId))),
+    );
     const openingsByWall = new Map<Id, OpeningElement[]>();
     for (const e of visible) {
       if (e.type === 'opening') {
@@ -189,7 +252,7 @@ export function Viewport2D() {
       }
     }
     return { visible, openingsByWall };
-  }, [project?.elements, project?.layers, project?.activeAlternativeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [project?.elements, project?.layers, project?.activeAlternativeId, isolateIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fullCands = useMemo(
     () => (project ? buildSnapCandidates(scene?.visible ?? [], project.componentDefinitions) : null),
@@ -238,6 +301,126 @@ export function Viewport2D() {
     setPanning(false);
   };
 
+  // ---- interactive tools
+  const makeCtx = (): ToolContext => {
+    const p = useProjectStore.getState().project!;
+    const ui = useUiStore.getState();
+    const layerIds = new Set(p.layers.map((l) => l.id));
+    return {
+      project: p,
+      scale: ui.camera.scale,
+      selection: ui.selection,
+      levelId: p.levels[0]!.id,
+      layerFor: (type) => (layerIds.has(LAYER_FOR[type]) ? LAYER_FOR[type] : p.layers[0]!.id),
+      activeAlternativeId: p.activeAlternativeId,
+      execute: (c) => useProjectStore.getState().execute(c),
+      select: (ids) => useUiStore.getState().select(ids),
+      print: (text) => useShellStore.getState().pushLog('out', text),
+      error: (text) => {
+        useShellStore.getState().pushLog('err', text);
+        flash(text);
+      },
+      refresh: () => setToolTick((n) => n + 1),
+      exit: () => useUiStore.getState().setTool('select'),
+      pick: (w) => {
+        const id = pick(w);
+        return id ? (useProjectStore.getState().project?.elements[id] ?? null) : null;
+      },
+    };
+  };
+  const makeCtxRef = useRef(makeCtx);
+  makeCtxRef.current = makeCtx;
+
+  useEffect(() => {
+    if (!projectId) return;
+    const factory = getToolFactory(tool);
+    if (!factory) return;
+    const inst = factory();
+    activeTool.current = inst;
+    toolHost.current = { tool: inst, ctx: () => makeCtxRef.current() };
+    const ui = useUiStore.getState();
+    ui.setHover(null);
+    if (ui.bottomTab !== 'command') ui.setBottomTab('command');
+    inst.onActivate?.(makeCtxRef.current());
+    setToolTick((n) => n + 1);
+    return () => {
+      if (useProjectStore.getState().project) inst.onDeactivate?.(makeCtxRef.current());
+      if (activeTool.current === inst) activeTool.current = null;
+      if (toolHost.current?.tool === inst) toolHost.current = null;
+      lastToolPoint.current = null;
+      useToolPrompt.getState().setPrompt(null);
+      setToolTick((n) => n + 1);
+    };
+  }, [tool, projectId]);
+
+  // Prompt for the command line, after every render (tool state changes call ctx.refresh()).
+  useEffect(() => {
+    const inst = activeTool.current;
+    useToolPrompt.getState().setPrompt(inst && useProjectStore.getState().project ? inst.prompt(makeCtxRef.current()) : null);
+  });
+
+  // Enter / Escape / Backspace / Tab / Space go to the tool wherever focus is (except text fields).
+  useEffect(() => {
+    const onDown = (e: KeyboardEvent) => {
+      if (!activeTool.current || useShellStore.getState().dialog || inField(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) {
+          spaceDown.current = true;
+          spaceUsedForPan.current = false;
+          setSpaceHeld(true);
+        }
+        return;
+      }
+      if (e.key !== 'Enter' && e.key !== 'Escape' && e.key !== 'Backspace' && e.key !== 'Tab') return;
+      const handled = forwardToolKey(e.key);
+      // Unhandled Escape falls through to the global shortcut (back to Select); Backspace never deletes the selection while drawing.
+      if (handled || e.key === 'Backspace') {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    const onUp = (e: KeyboardEvent) => {
+      if (e.key !== ' ' || !activeTool.current || !spaceDown.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      spaceDown.current = false;
+      setSpaceHeld(false);
+      if (!spaceUsedForPan.current) forwardToolKey(' ');
+    };
+    window.addEventListener('keydown', onDown, true);
+    window.addEventListener('keyup', onUp, true);
+    return () => {
+      window.removeEventListener('keydown', onDown, true);
+      window.removeEventListener('keyup', onUp, true);
+    };
+  }, []);
+
+  const excludeCache = useRef<{ key: string; base: SnapCandidates | null; cands: SnapCandidates } | null>(null);
+  const toolPoint = (e: { clientX: number; clientY: number; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean }, inst: InteractiveTool, ctx: ToolContext): ToolPoint => {
+    const raw = toWorld(pointer(e));
+    const ui = useUiStore.getState();
+    const anchor = inst.anchor(ctx);
+    const excl = inst.excludeFromSnap?.(ctx) ?? [];
+    let cands = fullCands;
+    if (excl.length && project) {
+      const key = excl.join('|');
+      const c = excludeCache.current;
+      if (c && c.key === key && c.base === fullCands) cands = c.cands;
+      else {
+        cands = buildSnapCandidates(scene?.visible ?? [], project.componentDefinitions, { excludeIds: excl });
+        excludeCache.current = { key, base: fullCands, cands };
+      }
+    }
+    const ortho = ui.snap.ortho !== e.shiftKey; // Shift temporarily toggles ortho
+    let snap: SnapResult | null = null;
+    if (ui.snap.enabled && cands) snap = findSnap(raw, cands, { ...ui.snap, ortho, from: anchor ?? undefined }, SNAP_PX / ui.camera.scale);
+    else if (anchor && ortho) snap = { point: applyOrthoAndAngle(anchor, raw, true, 0), kind: 'ortho', sourceIds: [] };
+    return { world: snap?.point ?? raw, raw, snap, shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey || e.metaKey };
+  };
+
   // ---- pointer
   const onPointerDown = (e: RPointerEvent<HTMLDivElement>) => {
     hostRef.current?.focus({ preventScroll: true });
@@ -263,26 +446,38 @@ export function Viewport2D() {
     if (e.button !== 0) return;
     setMenu(null);
     if (spaceDown.current || ui.tool === 'pan') {
+      spaceUsedForPan.current = true;
       drag.current = { kind: 'pan', last: sp };
       setSnapHit(null);
       setPanning(true);
       e.currentTarget.setPointerCapture(e.pointerId);
       return;
     }
-    if (ui.tool !== 'select') return; // drawing tools arrive in milestone 2
+    const inst = activeTool.current;
+    if (inst) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const ctx = makeCtx();
+      const tp = toolPoint(e, inst, ctx);
+      lastToolPoint.current = tp;
+      drag.current = { kind: 'tool' };
+      inst.onPointerDown(tp, ctx);
+      setToolTick((n) => n + 1);
+      return;
+    }
+    if (ui.tool !== 'select') return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const w = toWorld(sp);
     const hit = pick(w);
     const additive = e.shiftKey || e.ctrlKey || e.metaKey;
     if (hit && additive) {
-      ui.select([hit], 'toggle');
+      ui.select(expandGroups(project, [hit]), 'toggle');
       drag.current = null;
       return;
     }
     // Rooms / reference images are backdrops: dragging from one starts a box select, a click selects it.
     const type = hit ? project.elements[hit]?.type : undefined;
     const backdrop = !!hit && (type === 'room' || type === 'reference-image') && !ui.selection.includes(hit);
-    if (hit && !backdrop && !ui.selection.includes(hit)) ui.select([hit]);
+    if (hit && !backdrop && !ui.selection.includes(hit)) ui.select(expandGroups(project, [hit]));
     drag.current = { kind: 'pending', startScreen: sp, startWorld: w, hit, additive, backdrop };
   };
 
@@ -306,16 +501,8 @@ export function Viewport2D() {
       (scene?.visible ?? []).filter((e) => exclude.has(e.id)),
       p.componentDefinitions,
     );
-    const scale = ui.camera.scale;
-    let ref = d.startWorld;
-    let best = (12 / scale) ** 2;
-    for (const c of [...own.endpoints, ...own.centers]) {
-      const dd = (c.point.x - d.startWorld.x) ** 2 + (c.point.y - d.startWorld.y) ** 2;
-      if (dd < best) {
-        best = dd;
-        ref = c.point;
-      }
-    }
+    // Snap the grabbed geometry's nearest grip (vertex/endpoint/midpoint/centre/port), never the raw cursor.
+    const ref = moveReference([...own.endpoints, ...own.midpoints, ...own.centers, ...own.ports].map((c) => c.point), d.startWorld);
     drag.current = { kind: 'move', grab: d.startWorld, ref, ids, cands, delta: ZERO };
     setMovingIds(ids);
     return true;
@@ -333,6 +520,17 @@ export function Viewport2D() {
       d.last = sp;
       return;
     }
+    const inst = activeTool.current;
+    if (inst) {
+      const ctx = makeCtx();
+      const tp = toolPoint(e, inst, ctx);
+      lastToolPoint.current = tp;
+      inst.onPointerMove(tp, ctx);
+      ui.setCursor(tp.world);
+      setSnapHit(tp.snap && tp.snap.kind !== 'grid' ? tp.snap : null);
+      setToolTick((n) => n + 1);
+      return;
+    }
     if (d?.kind === 'pending' && Math.hypot(sp.x - d.startScreen.x, sp.y - d.startScreen.y) > DRAG_PX) {
       if (d.hit && !d.backdrop) {
         if (!startMove(d)) {
@@ -346,11 +544,8 @@ export function Viewport2D() {
     }
     const cur = drag.current;
     if (cur?.kind === 'move') {
-      const target = { x: cur.ref.x + (w.x - cur.grab.x), y: cur.ref.y + (w.y - cur.grab.y) };
-      let res: SnapResult | null = null;
-      if (ui.snap.enabled) res = findSnap(target, cur.cands, { ...ui.snap, from: undefined }, SNAP_PX / ui.camera.scale);
-      const p = res?.point ?? target;
-      cur.delta = { x: p.x - cur.ref.x, y: p.y - cur.ref.y };
+      const { delta: md, snap: res } = snappedMoveDelta(cur.ref, cur.grab, w, cur.cands, ui.snap, SNAP_PX / ui.camera.scale);
+      cur.delta = md;
       setMoveDelta(cur.delta);
       setSnapHit(res && res.kind !== 'grid' ? res : null);
       ui.setCursor(w);
@@ -379,6 +574,16 @@ export function Viewport2D() {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     if (!d) return;
     const ui = useUiStore.getState();
+    if (d.kind === 'tool') {
+      const inst = activeTool.current;
+      if (inst?.onPointerUp) {
+        const ctx = makeCtx();
+        const tp = toolPoint(e, inst, ctx);
+        inst.onPointerUp(tp, ctx);
+        setToolTick((n) => n + 1);
+      }
+      return;
+    }
     if (d.kind === 'pan') {
       setPanning(false);
     } else if (d.kind === 'move') {
@@ -404,8 +609,20 @@ export function Viewport2D() {
     }
   };
 
+  const onDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const inst = activeTool.current;
+    if (!inst?.onDoubleClick || e.button !== 0 || !project) return;
+    const ctx = makeCtx();
+    inst.onDoubleClick(toolPoint(e, inst, ctx), ctx);
+    setToolTick((n) => n + 1);
+  };
+
   const onPointerLeave = () => {
     setSnapHit(null);
+    if (lastToolPoint.current) {
+      lastToolPoint.current = null;
+      setToolTick((n) => n + 1);
+    }
     if (drag.current) return;
     const ui = useUiStore.getState();
     ui.setCursor(null);
@@ -449,6 +666,10 @@ export function Viewport2D() {
   // ---- context menu
   const onContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
+    if (activeTool.current) {
+      forwardToolKey('Enter'); // right-click = Enter (finish) while a tool is active
+      return;
+    }
     if (!project || drag.current) return;
     const sp = pointer(e);
     const ui = useUiStore.getState();
@@ -518,7 +739,17 @@ export function Viewport2D() {
     return out.slice(0, 300);
   }, [project, selection, movingSet]);
 
-  const cursor = panning ? 'grabbing' : spaceHeld || tool === 'pan' ? 'grab' : moveDelta ? 'move' : 'default';
+  const inst = activeTool.current;
+  const toolCtx = inst && project ? makeCtx() : null;
+  const toolPreview = inst && toolCtx ? inst.preview?.(toolCtx) : null;
+  const toolPrompt = inst && toolCtx ? inst.prompt(toolCtx) : null;
+  const anchor = inst && toolCtx ? inst.anchor(toolCtx) : null;
+  const ltp = lastToolPoint.current;
+  const dyn = inst && anchor && ltp && dist(anchor, ltp.world) > 0
+    ? { at: worldToScreen(camera, size, ltp.world), len: dist(anchor, ltp.world), ang: angleDeg({ x: ltp.world.x - anchor.x, y: ltp.world.y - anchor.y }) }
+    : null;
+  const lang = useUiStore.getState().language;
+  const cursor = panning ? 'grabbing' : spaceHeld || tool === 'pan' ? 'grab' : moveDelta ? 'move' : inst ? 'crosshair' : 'default';
   const cam = camera;
   const marker = snapHit ? worldToScreen(cam, size, snapHit.point) : null;
   const boxRect = box && {
@@ -540,6 +771,7 @@ export function Viewport2D() {
       onPointerCancel={cancelDrag}
       onPointerLeave={onPointerLeave}
       onContextMenu={onContextMenu}
+      onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
       onBlur={() => {
@@ -579,6 +811,7 @@ export function Viewport2D() {
               <OutlinePaths o={selMoved} color="var(--color-select)" fillOpacity={0.12} strokeWidth={2} />
             </g>
           )}
+          {toolPreview && <g data-testid="tool-preview">{toolPreview}</g>}
         </g>
         {/* screen-space overlays */}
         <g pointerEvents="none">
@@ -605,6 +838,30 @@ export function Viewport2D() {
           }}
         >
           {snapLabel(snapHit.kind)}
+        </div>
+      )}
+      {toolPrompt && (
+        <div
+          data-testid="tool-prompt"
+          style={{
+            position: 'absolute', left: 8, top: 8, maxWidth: 'calc(100% - 16px)', padding: '2px 8px', pointerEvents: 'none',
+            background: 'var(--color-paper)', color: 'var(--color-ink-2)', border: '1px solid var(--color-rule)',
+            fontSize: 'var(--text-xs)', borderRadius: 'var(--radius-sm)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+          }}
+        >
+          {toolPrompt}
+        </div>
+      )}
+      {dyn && (
+        <div
+          data-testid="dyn-input"
+          style={{
+            position: 'absolute', left: dyn.at.x + 14, top: dyn.at.y - 30, pointerEvents: 'none', padding: '1px 5px',
+            background: 'var(--color-paper)', color: 'var(--color-ink)', border: '1px solid var(--color-accent)',
+            fontSize: 'var(--text-xs)', borderRadius: 'var(--radius-sm)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {t('canvas.dyn.length', { v: formatNumber(lang, dyn.len, 0) })}  {t('canvas.dyn.angle', { v: formatNumber(lang, dyn.ang, 1) })}
         </div>
       )}
       {status && (

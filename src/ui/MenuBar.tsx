@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Check } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
 import { setHidden, setLocked } from '@/commands/elements';
 import { deleteSelection } from './selectionActions';
 import { useShellStore } from './shellStore';
-import { TOOLS, mod } from './tools';
+import { TOOLS, mod, requestTool, isToolImplemented } from './tools';
+import { openReferenceImagePicker } from '@/import/referenceImage';
+import { alignSelection, distributeSelection, groupSelection, rotateSelectionBy, selectionHasGroup, toggleIsolate, ungroupSelection } from './modifyActions';
+import { ALIGN_MODES } from '@/commands/modify';
 import { visibleElements } from '@/commands/visibility';
 import type { ToolId } from '@/store/uiStore';
 import { zoomBy, zoomExtents } from './commandLine';
@@ -21,6 +24,8 @@ interface Item {
   /** Not implemented yet: shown disabled with a "Planned" tooltip. */
   planned?: boolean;
   plannedTitle?: string;
+  /** Flyout items (rendered as a submenu). */
+  children?: Item[];
 }
 type Entry = Item | 'sep';
 interface Menu {
@@ -40,7 +45,7 @@ function useMenus(): Menu[] {
   const planned = (label: string): Item => ({ label, planned: true });
   const toolItem = (id: ToolId, def: (typeof TOOLS)[number], shortcut = def.key): Item => ({
     label: t(`shell.tool.${id}`), shortcut, checked: ui.tool === id, disabled: !has,
-    planned: !def.implemented, plannedTitle: t('shell.plannedM2'), onSelect: () => ui.setTool(id),
+    planned: !isToolImplemented(id), plannedTitle: t('shell.plannedM2'), onSelect: () => void requestTool(id),
   });
 
   return [
@@ -57,6 +62,7 @@ function useMenus(): Menu[] {
         'sep',
         { label: t('shell.file.export'), disabled: !has, onSelect: exportCurrent },
         { label: t('shell.file.import'), onSelect: () => pickAndImport() },
+        { label: t('shell.file.importReference'), disabled: !has, onSelect: () => void openReferenceImagePicker() },
         'sep',
         { label: t('shell.file.demo'), onSelect: () => void loadDemo() },
       ],
@@ -109,10 +115,32 @@ function useMenus(): Menu[] {
     {
       id: 'modify', label: t('shell.menu.modify'),
       items: [
+        ...(['move', 'copy', 'rotate', 'mirror', 'offset', 'trim', 'extend'] as const).map((id): Item => ({
+          label: t(`shell.tool.${id}`), disabled: !has, onSelect: () => void requestTool(id),
+        })),
+        { label: t('mod.menu.rotate90'), disabled: !sel.length, onSelect: () => rotateSelectionBy(90) },
+        'sep',
+        {
+          label: t('mod.menu.align'), disabled: sel.length < 2,
+          children: ALIGN_MODES.map((m): Item => ({ label: t(`mod.align.${m}`), onSelect: () => alignSelection(m) })),
+        },
+        {
+          label: t('mod.menu.distribute'), disabled: sel.length < 3,
+          children: [
+            { label: t('mod.menu.distributeX'), onSelect: () => distributeSelection('x') },
+            { label: t('mod.menu.distributeY'), onSelect: () => distributeSelection('y') },
+          ],
+        },
+        'sep',
+        { label: t('mod.menu.group'), disabled: sel.length < 2, onSelect: groupSelection },
+        { label: t('mod.menu.ungroup'), disabled: !sel.length || !selectionHasGroup(), onSelect: ungroupSelection },
+        'sep',
         { label: t('shell.modify.lock'), disabled: !sel.length, onSelect: () => proj.execute(setLocked(sel, true)) },
         { label: t('shell.modify.unlock'), disabled: !sel.length, onSelect: () => proj.execute(setLocked(sel, false)) },
         { label: t('shell.modify.hide'), disabled: !sel.length, onSelect: () => proj.execute(setHidden(sel, true)) },
         { label: t('shell.modify.show'), disabled: !sel.length, onSelect: () => proj.execute(setHidden(sel, false)) },
+        'sep',
+        { label: ui.isolateIds.length ? t('mod.menu.isolateEnd') : t('mod.menu.isolate'), disabled: !ui.isolateIds.length && !sel.length, onSelect: toggleIsolate },
       ],
     },
     {
@@ -154,8 +182,11 @@ export function MenuBar() {
   const t = useT();
   const menus = useMenus();
   const [open, setOpen] = useState<number | null>(null);
+  const [sub, setSub] = useState<number | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const focusItem = useRef<'first' | 'last' | null>(null);
+
+  useEffect(() => setSub(null), [open]);
 
   useEffect(() => {
     if (open === null) return;
@@ -226,16 +257,53 @@ export function MenuBar() {
                 it === 'sep' ? (
                   <div key={k} className="pp-menu-sep" role="separator" />
                 ) : (
+                  it.children ? (
+                    <div key={k} style={{ position: 'relative' }}>
+                      <button
+                        type="button" role="menuitem" aria-haspopup="menu" aria-expanded={sub === k}
+                        className="pp-menu-item" disabled={it.disabled}
+                        onClick={() => setSub(sub === k ? null : k)}
+                        onMouseEnter={() => !it.disabled && setSub(k)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault(); e.stopPropagation(); setSub(k);
+                            setTimeout(() => e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('.pp-submenu [role="menuitem"]')?.focus(), 0);
+                          }
+                        }}
+                      >
+                        <span>{it.label}</span>
+                        <ChevronRight className="pp-kbd" size={12} />
+                      </button>
+                      {sub === k && (
+                        <div className="pp-menu pp-submenu" role="menu" aria-label={it.label} style={{ position: 'absolute', left: '100%', top: 0 }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'ArrowLeft') {
+                              e.preventDefault(); e.stopPropagation(); setSub(null);
+                              e.currentTarget.parentElement?.querySelector<HTMLButtonElement>(':scope > button')?.focus();
+                            }
+                          }}>
+                          {it.children.map((c, j) => (
+                            <button key={j} type="button" role="menuitem" className="pp-menu-item" disabled={c.disabled}
+                              onClick={() => { setOpen(null); setSub(null); c.onSelect?.(); }}>
+                              <span>{c.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
                   <button
                     key={k} type="button" role={it.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'}
                     aria-checked={it.checked} className="pp-menu-item"
                     disabled={it.disabled || it.planned} title={it.planned ? (it.plannedTitle ?? t('shell.planned')) : undefined}
+                    onMouseEnter={() => setSub(null)}
                     onClick={() => { setOpen(null); it.onSelect?.(); }}
                   >
                     {it.checked && <Check className="pp-check" size={12} />}
                     <span>{it.label}</span>
                     {it.planned ? <span className="pp-kbd">{t('shell.planned')}</span> : it.shortcut && <span className="pp-kbd">{it.shortcut}</span>}
                   </button>
+                  )
                 ),
               )}
             </div>

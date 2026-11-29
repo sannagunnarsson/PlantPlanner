@@ -9,3 +9,4 @@
 7. **Tailwind v4 with a token theme** (`src/ui/tokens.css`); no component library – small own primitives, fewer deps.
 8. **Fuel heating value convention:** fuel energy is computed from the *as-received* lower heating value (LHV_ar, kWh/kg) derived once from dry LHV and moisture (wet basis). Boiler efficiency is applied to LHV_ar. Moisture is never applied twice.
 9. **Engineering results are estimates.** Every calculation exposes formula, inputs with units, and limitations.
+10. **Supported drawing constraints (milestone 2):** ortho (F8, Shift toggles), angle step, typed length/angle ("@len<ang", plain length along the cursor direction), grid, object snaps, opening↔host-wall association (parametric `offsetAlongMm`), locked elements (not movable/editable). Arbitrary parametric constraints between objects (parallel, equal, fixed distance) are NOT supported – no constraint solver; this is stated in the `hjälp` command output.

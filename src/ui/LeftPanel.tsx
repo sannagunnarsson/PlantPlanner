@@ -1,3 +1,5 @@
+import { builtinDefinitions } from '@/library/builtinDefinitions';
+import { addComponentDefinition } from '@/commands/library';
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, LockOpen } from 'lucide-react';
 import { useT, translate } from '@/i18n';
@@ -9,8 +11,7 @@ import { useShellStore, type LeftTab } from './shellStore';
 import { setLayerLocked, setLayerVisible } from './layerCommands';
 import { layerName } from './layerNames';
 import { inActiveAlternative } from '@/commands/visibility';
-import { plannedToolText } from './tools';
-import { useShellStore as useShell } from './shellStore';
+import { requestTool } from './tools';
 
 const TYPE_ORDER: ElementType[] = ['room', 'wall', 'opening', 'obstacle', 'component', 'route', 'dimension', 'reference-image'];
 
@@ -142,13 +143,15 @@ function ProjectTree() {
 
 function Library() {
   const t = useT();
-  const notify = (text: string) => useShell.getState().notify(text);
   const project = useProjectStore((s) => s.project);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   const groups = useMemo(() => {
     const m = new Map<string, NonNullable<typeof project>['componentDefinitions'][string][]>();
-    for (const d of Object.values(project?.componentDefinitions ?? {})) {
+    // Project types first, then built-in (fictional demo) types not yet copied into the project.
+    const own = project?.componentDefinitions ?? {};
+    const all = [...Object.values(own), ...builtinDefinitions().filter((b) => !own[b.id])];
+    for (const d of all) {
       const a = m.get(d.category) ?? [];
       a.push(d);
       m.set(d.category, a);
@@ -170,12 +173,18 @@ function Library() {
           {!collapsed.has(cat) && defs.map((d) => {
             return (
               <button
-                key={d.id} type="button" title={`${d.name} – ${t('shell.plannedM2')}`}
+                key={d.id} type="button" title={d.name}
                 className="pp-row" data-testid={`lib-${d.id}`}
                 style={{ width: '100%', border: 0, background: undefined, paddingLeft: 24, textAlign: 'left', cursor: 'pointer' }}
-                onClick={() => notify(plannedToolText('component'))}
+                onClick={() => {
+                  // Built-in types are copied into the project on first use so the project stays self-contained.
+                  if (!project.componentDefinitions[d.id]) useProjectStore.getState().execute(addComponentDefinition(d));
+                  useUiStore.getState().setPlacingDefinition(d.id);
+                  requestTool('component');
+                }}
               >
                 <span className="pp-label">{d.name}</span>
+                {!project.componentDefinitions[d.id] && <span className="pp-count" title={t('shell.lib.builtinHint')}>{t('shell.lib.builtin')}</span>}
                 <span className="pp-count">{d.widthMm}×{d.depthMm}</span>
               </button>
             );

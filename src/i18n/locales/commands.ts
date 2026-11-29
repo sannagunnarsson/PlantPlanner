@@ -3,6 +3,7 @@ import type { LocaleBundle } from '../index';
 /** Command history labels. Commands carry a `labelKey`; the History tab translates it. */
 const rows: Array<[string, string, string]> = [
   ['cmd.add.room', 'Lägg till rum', 'Add room'],
+  ['cmd.addDefinition', 'Lägg till komponenttyp {name}', 'Add component type {name}'],
   ['cmd.add.wall', 'Lägg till vägg', 'Add wall'],
   ['cmd.add.opening', 'Lägg till öppning', 'Add opening'],
   ['cmd.add.obstacle', 'Lägg till hinder', 'Add obstacle'],

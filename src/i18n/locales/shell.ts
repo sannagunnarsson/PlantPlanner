@@ -41,6 +41,9 @@ const rows: [string, string, string][] = [
   ['shell.file.duplicate', 'Duplicera…', 'Duplicate…'],
   ['shell.file.export', 'Exportera projekt (JSON)', 'Export project (JSON)'],
   ['shell.file.import', 'Importera projekt (JSON)…', 'Import project (JSON)…'],
+  ['shell.file.importReference', 'Importera ritningsunderlag (bild/PDF)…', 'Import reference drawing (image/PDF)…'],
+  ['shell.lib.builtin', 'inbyggd', 'built-in'],
+  ['shell.lib.builtinHint', 'Fiktiv demotyp. Kopieras till projektet när den placeras.', 'Fictional demo type. Copied into the project when placed.'],
   ['shell.file.demo', 'Ladda demoprojekt', 'Load demo project'],
 
   ['shell.edit.undo', 'Ångra', 'Undo'],
@@ -105,7 +108,7 @@ const rows: [string, string, string][] = [
   ['shell.tree.unlock', 'Lås upp', 'Unlock'],
   ['shell.tree.hide', 'Dölj', 'Hide'],
   ['shell.tree.show', 'Visa', 'Show'],
-  ['shell.lib.empty', 'Projektet har inga komponentdefinitioner. Ladda demoprojektet via Arkiv för att se exempel.', 'The project has no component definitions. Load the demo project from File to see examples.'],
+  ['shell.lib.empty', 'Inga komponenttyper.', 'No component types.'],
   ['shell.lib.place', 'Placera {name}', 'Place {name}'],
   ['shell.layers.visible', 'Synligt', 'Visible'],
   ['shell.layers.locked', 'Låst', 'Locked'],

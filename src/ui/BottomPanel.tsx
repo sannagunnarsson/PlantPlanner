@@ -4,6 +4,8 @@ import { useUiStore, type BottomTab } from '@/store/uiStore';
 import { useProjectStore, type HistoryEntry } from '@/store/projectStore';
 import { useShellStore } from './shellStore';
 import { runCommand } from './commandLine';
+import { useToolPrompt } from '@/render2d/tools/promptStore';
+import { forwardToolKey } from '@/render2d/Viewport2D';
 
 export function BottomPanel() {
   const t = useT();
@@ -58,8 +60,12 @@ function CommandTab() {
   const logRef = useRef<HTMLDivElement>(null);
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [log.length]);
 
+  const toolPrompt = useToolPrompt((s) => s.prompt);
   const submit = () => {
-    if (!value.trim()) return;
+    if (!value.trim()) {
+      if (toolPrompt) forwardToolKey('Enter'); // empty Enter finishes the active tool step (AutoCAD style)
+      return;
+    }
     hist.current.unshift(value);
     histIdx.current = -1;
     void runCommand(value);
@@ -74,7 +80,7 @@ function CommandTab() {
         ))}
       </div>
       <div className="pp-cmd-line">
-        <span>{t('shell.cmd.prompt')}</span>
+        <span data-testid="cmd-prompt" title={toolPrompt ?? undefined} style={toolPrompt ? { maxWidth: '60%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : undefined}>{toolPrompt ?? t('shell.cmd.prompt')}</span>
         <input
           data-command-input aria-label={t('shell.cmd.prompt')} placeholder={t('shell.cmd.placeholder')}
           value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" spellCheck={false}

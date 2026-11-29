@@ -1,9 +1,13 @@
+import { ReferenceImageProps } from '@/import/ReferenceImageProps';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Minus, Plus } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
 import { isEditable, setLocked, updateElement } from '@/commands/elements';
+import { setRoomOutline, setWallLengthAngle, validateOutline } from '@/commands/modify';
+import { angleDeg, area, perimeter, wallDirection, wallLength } from '@/geometry';
+import type { Vec2 } from '@/domain/schema';
 import type { Element, Project } from '@/domain/schema';
 import { fmtMm } from './format';
 import { patchElements } from './layerCommands';
@@ -70,7 +74,8 @@ function NumField({ label, value, unit, onCommit, disabled, decimals = 0, min }:
   const commit = () => {
     const n = Number(text.replace(',', '.').replace(/\s/g, ''));
     if (!text.trim() || !isFinite(n) || (min !== undefined && n < min)) { setText(fmt(value)); return; }
-    if (n !== value) onCommit(n);
+    // Compare at display precision so re-blurring a derived value (length, angle) never perturbs geometry.
+    if (fmt(n) !== fmt(value)) onCommit(n);
     else setText(fmt(value));
   };
   return (
@@ -135,6 +140,82 @@ function CheckField({ label, value, onCommit, disabled, mixed }: { label: string
   );
 }
 
+/* ---------- room vertex table ---------- */
+
+function Cell({ value, onCommit, disabled, label }: { value: number; onCommit: (v: number) => void; disabled?: boolean; label: string }) {
+  const fmt = (v: number) => String(Math.round(v * 10) / 10);
+  const [text, setText] = useState(fmt(value));
+  const [focused, setFocused] = useState(false);
+  useEffect(() => { if (!focused) setText(fmt(value)); }, [value, focused]);
+  const commit = () => {
+    const n = Number(text.replace(',', '.').replace(/\s/g, ''));
+    if (!text.trim() || !isFinite(n)) { setText(fmt(value)); return; }
+    if (n !== value) onCommit(n); else setText(fmt(value));
+  };
+  return (
+    <input
+      className="pp-input is-num" inputMode="decimal" aria-label={label} value={text} disabled={disabled} style={{ minWidth: 0 }}
+      onChange={(e) => setText(e.target.value)}
+      onFocus={(e) => { setFocused(true); e.currentTarget.select(); }}
+      onBlur={() => { setFocused(false); commit(); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+        else if (e.key === 'Escape') { e.stopPropagation(); setText(fmt(value)); e.currentTarget.blur(); }
+      }}
+    />
+  );
+}
+
+/** Editable vertex list. Edits that would leave fewer than 3 vertices or a self-intersecting outline are rejected. */
+function VertexTable({ outline, onChange, disabled }: { outline: Vec2[]; onChange: (o: Vec2[]) => void; disabled?: boolean }) {
+  const t = useT();
+  const [error, setError] = useState<string | null>(null);
+  const tryChange = (next: Vec2[]) => {
+    const err = validateOutline(next);
+    if (err) { setError(t(`mod.room.err.${err}`)); return; }
+    setError(null);
+    onChange(next);
+  };
+  const setPt = (i: number, patch: Partial<Vec2>) => tryChange(outline.map((p, k) => (k === i ? { ...p, ...patch } : p)));
+  const insertAfter = (i: number) => {
+    const a = outline[i]!;
+    const b = outline[(i + 1) % outline.length]!;
+    const next = outline.slice();
+    next.splice(i + 1, 0, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    tryChange(next);
+  };
+  const remove = (i: number) => tryChange(outline.filter((_, k) => k !== i));
+  return (
+    <div style={{ padding: '2px 8px 6px' }} data-testid="room-vertices">
+      <div style={{ display: 'grid', gridTemplateColumns: '18px 1fr 1fr 48px', gap: 3, alignItems: 'center' }}>
+        <span className="pp-unit">#</span><span className="pp-unit">X (mm)</span><span className="pp-unit">Y (mm)</span><span />
+        {outline.map((p, i) => (
+          <VertexRow key={i} i={i} p={p} disabled={disabled} canRemove={outline.length > 3}
+            onX={(v) => setPt(i, { x: v })} onY={(v) => setPt(i, { y: v })} onAdd={() => insertAfter(i)} onRemove={() => remove(i)} />
+        ))}
+      </div>
+      {error && <div role="alert" style={{ color: 'var(--color-danger)', paddingTop: 4 }}>{error}</div>}
+    </div>
+  );
+}
+
+function VertexRow({ i, p, disabled, canRemove, onX, onY, onAdd, onRemove }: {
+  i: number; p: Vec2; disabled?: boolean; canRemove: boolean; onX: (v: number) => void; onY: (v: number) => void; onAdd: () => void; onRemove: () => void;
+}) {
+  const t = useT();
+  return (
+    <>
+      <span className="pp-unit">{i + 1}</span>
+      <Cell value={p.x} onCommit={onX} disabled={disabled} label={`${t('mod.prop.vertex')} ${i + 1} X`} />
+      <Cell value={p.y} onCommit={onY} disabled={disabled} label={`${t('mod.prop.vertex')} ${i + 1} Y`} />
+      <span style={{ display: 'inline-flex' }}>
+        <button type="button" className="pp-btn pp-icon-btn" disabled={disabled} title={t('mod.prop.addVertex')} aria-label={`${t('mod.prop.addVertex')} ${i + 1}`} onClick={onAdd}><Plus size={12} /></button>
+        <button type="button" className="pp-btn pp-icon-btn" disabled={disabled || !canRemove} title={t('mod.prop.removeVertex')} aria-label={`${t('mod.prop.removeVertex')} ${i + 1}`} onClick={onRemove}><Minus size={12} /></button>
+      </span>
+    </>
+  );
+}
+
 /* ---------- single selection ---------- */
 
 const MM = 'mm';
@@ -163,12 +244,16 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
   let geometry: ReactNode = null;
   switch (el.type) {
     case 'wall': {
-      const len = Math.hypot(el.end.x - el.start.x, el.end.y - el.start.y);
+      const len = wallLength(el);
+      const ang = len > 0 ? angleDeg(wallDirection(el)) : 0;
       geometry = (
         <>
           {vec(t('shell.f.start'), 'start', el.start)}
           {vec(t('shell.f.end'), 'end', el.end)}
-          <ReadOnly label={t('shell.f.length')} value={fmtMm(lang, len)} unit={MM} />
+          <NumField label={t('shell.f.length')} value={len} unit={MM} min={1} decimals={1} disabled={!editable}
+            onCommit={(v) => execute(setWallLengthAngle(el.id, v, ang))} />
+          <NumField label={t('mod.prop.angle')} value={ang} unit="°" decimals={2} disabled={!editable}
+            onCommit={(v) => execute(setWallLengthAngle(el.id, len, v))} />
           {num(t('shell.f.thickness'), el.thicknessMm, 'thicknessMm', { min: 1 })}
           {num(t('shell.f.height'), el.heightMm, 'heightMm', { min: 1 })}
           {num(t('shell.f.baseElevation'), el.baseElevationMm, 'baseElevationMm')}
@@ -178,15 +263,15 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
       break;
     }
     case 'room': {
-      let a = 0;
-      el.outline.forEach((p, i) => { const q = el.outline[(i + 1) % el.outline.length]!; a += p.x * q.y - q.x * p.y; });
       geometry = (
         <>
           {sel(t('shell.f.roomKind'), 'roomKind', el.roomKind, 'shell.roomKind', ['room', 'storage', 'culvert', 'shaft', 'outdoor'])}
           {num(t('shell.f.floorElevation'), el.floorElevationMm, 'floorElevationMm')}
           {num(t('shell.f.ceilingHeight'), el.ceilingHeightMm, 'ceilingHeightMm', { min: 1 })}
-          <ReadOnly label={t('shell.f.area')} value={fmtMm(lang, Math.abs(a) / 2 / 1e6, 2)} unit="m²" />
+          <ReadOnly label={t('shell.f.area')} value={fmtMm(lang, area(el.outline) / 1e6, 2)} unit="m²" />
+          <ReadOnly label={t('mod.prop.perimeter')} value={fmtMm(lang, perimeter(el.outline) / 1000, 2)} unit="m" />
           <ReadOnly label={t('shell.f.points')} value={String(el.outline.length)} />
+          <VertexTable outline={el.outline} disabled={!editable} onChange={(o) => execute(setRoomOutline(el.id, o))} />
         </>
       );
       break;
@@ -220,6 +305,14 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
       geometry = (
         <>
           <ReadOnly label={t('shell.f.definition')} value={project.componentDefinitions[el.definitionId]?.name ?? el.definitionId} />
+          {project.componentDefinitions[el.definitionId] && (
+            <>
+              <ReadOnly label={t('shell.f.width')} value={fmtMm(lang, project.componentDefinitions[el.definitionId]!.widthMm)} unit={MM} />
+              <ReadOnly label={t('shell.f.depth')} value={fmtMm(lang, project.componentDefinitions[el.definitionId]!.depthMm)} unit={MM} />
+              <ReadOnly label={t('shell.f.height')} value={fmtMm(lang, project.componentDefinitions[el.definitionId]!.heightMm)} unit={MM} />
+              <div className="pp-empty" style={{ padding: '2px 8px 4px' }}>{t('mod.prop.sizeFromDefinition')}</div>
+            </>
+          )}
           {vec(t('shell.f.position'), 'position', el.position)}
           {num(t('shell.f.baseElevation'), el.baseElevationMm, 'baseElevationMm')}
           {num(t('shell.f.rotation'), el.rotationDeg, 'rotationDeg', { unit: '°', decimals: 1 })}
@@ -249,15 +342,7 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
       break;
     }
     case 'reference-image':
-      geometry = (
-        <>
-          {vec(t('shell.f.position'), 'position', el.position)}
-          {num(t('shell.f.rotation'), el.rotationDeg, 'rotationDeg', { unit: '°', decimals: 1 })}
-          {num(t('shell.f.mmPerPixel'), el.mmPerPixel, 'mmPerPixel', { unit: 'mm/px', decimals: 3, min: 0.001 })}
-          {num(t('shell.f.opacity'), el.opacity, 'opacity', { unit: '', decimals: 2, min: 0 })}
-          <ReadOnly label={t('shell.f.calibrated')} value={el.calibrated ? t('shell.yes') : t('shell.no')} />
-        </>
-      );
+      geometry = <ReferenceImageProps el={el} />;
       break;
   }
 

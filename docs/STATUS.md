@@ -25,6 +25,13 @@
 ## Next: Milestone 2 – Precision 2D CAD
 Flip `implemented` flags in src/ui/tools.ts as tools land: wall/room drawing with exact/relative/polar input (geometry.parseCoordinateInput via registerCommandHandler), openings on walls, obstacles, measure/dimension, rotate/mirror/copy/offset/trim/extend/align, snap tuning (grid vs nearest priority while dragging).
 Also: demo Alternative B lacks fuel conveyor and flue route.
+- Modify (CAD agent B): `src/commands/modify.ts` (rotate/copy/mirror/offset/trim/extend/align/distribute/resize/group; `expandGroups(project, ids)` for click-selects-group, `selectionBounds`), tools in `src/render2d/tools/modify/` (move/copy/rotate/mirror/offset/trim/extend/align; ghost previews = real command run on a throw-away Immer copy), shared menu/context/command-line actions in `src/ui/modifyActions.ts`. Unit tests: commands/modify.test.ts + tools/modify/tools.test.ts.
+- Modify limits: components cannot be resized per instance (size comes from the definition); reference images cannot be mirrored; trim/extend only for walls; offset only walls/rooms; openings are copied/mirrored only with their host wall; trimming deletes openings that no longer fit.
+- Modify browser-checked (viewport integration present): Rotate 90 (menu), copy/mirror(keep)/rotate via command line + clicks, undo; e2e/m2-modify.spec.ts (3 tests). Not browser-tested: offset/trim/extend/align tools and ghost previews by eye.
+- Measure/dimension/calibrate (agent C): tools in src/render2d/tools/measure (registered), import in src/import (PNG/JPEG/WebP/PDF p.1 via pdfjs-dist, 25 MB cap, 200 dpi, 8000 px cap), ReferenceImageProps.tsx. Pure logic unit-tested; not browser-verified until viewport wiring lands. Linear dimension only (angular/radial are measure-only, not stored).
+- Drawing + tool host (CAD agent A): viewport hosts the InteractiveTool contract (snapped/ortho ToolPoint, Shift toggles ortho, keys Enter/Esc/Backspace/Tab/Space via window capture, right-click = Enter, command-line input via registerCommandHandler, prompt in `tools/promptStore.ts` shown on canvas + command line, dynamic length/angle readout, isolate honoured). Tools in `src/render2d/tools/draw/` (wall, room, opening, obstacle, component) + `hjälp` command. Library click places components.
+- Drag-move now snaps the grabbed geometry's nearest grip (`render2d/moveSnap.ts`), so grid-only moves land on grid multiples (fixes the odd 5949/2852 issue).
+- Tests: draw/logic.test.ts, moveSnap.test.ts, e2e/m2-draw.spec.ts. Limits: new building elements are phase 'existing', components 'proposed'; with an anchor a single "2,5" is a length (use ';' for points); obstacle has no toolbar button (command `hinder`).
 
 ## Known issues
 - Component/room labels are hidden when estimated text width (0.6 x font px x chars) exceeds the footprint's screen width; this is an estimate, not measured text, and labels of overlapping elements (e.g. room name under a component) can still collide.
@@ -32,5 +39,4 @@ Also: demo Alternative B lacks fuel conveyor and flue route.
 - Visual checks done in the ~800x600 Browser pane only.
 
 - Labels: fit check is estimated; component labels can still overlap neighbours (boiler/conveyor in demo).
-- Drag snapping: nearest-edge snap can win over grid, giving odd coordinates (e.g. 5949/2852).
 - Pan via middle mouse/Space not covered by automated tests.

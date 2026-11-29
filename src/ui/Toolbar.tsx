@@ -2,12 +2,11 @@ import { Undo2, Redo2, Magnet } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useUiStore, type ViewMode } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
-import { TOOLS, mod } from './tools';
+import { TOOLS, isToolImplemented, mod, requestTool } from './tools';
 
 export function Toolbar() {
   const t = useT();
   const tool = useUiStore((s) => s.tool);
-  const setTool = useUiStore((s) => s.setTool);
   const viewMode = useUiStore((s) => s.viewMode);
   const setViewMode = useUiStore((s) => s.setViewMode);
   const snap = useUiStore((s) => s.snap.enabled);
@@ -26,13 +25,14 @@ export function Toolbar() {
 
   return (
     <div className="pp-toolbar" role="toolbar" aria-label={t('shell.toolbar')}>
-      {TOOLS.map(({ id, key, icon: Icon, implemented }) => {
+      {TOOLS.map(({ id, key, icon: Icon }) => {
+        const implemented = isToolImplemented(id);
         const label = `${t(`shell.tool.${id}`)} (${key})`;
         return (
           <button
             key={id} type="button" className={`pp-btn pp-icon-btn${tool === id ? ' is-active' : ''}`} data-testid={`tool-${id}`}
             title={implemented ? label : `${label} – ${t('shell.plannedM2')}`} aria-label={label} aria-pressed={tool === id} disabled={!hasProject || !implemented}
-            onClick={() => setTool(id)}
+            onClick={() => requestTool(id)}
           >
             <Icon size={15} strokeWidth={1.75} />
           </button>

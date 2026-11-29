@@ -46,6 +46,14 @@ const TOOL_ALIASES: Partial<Record<ToolId, string[]>> = {
   measure: ['measure', 'mät', 'mat', 'dist', 'm'],
   dimension: ['dimension', 'mått', 'matt', 'dim', 'd'],
   calibrate: ['calibrate', 'kalibrera'],
+  move: ['move', 'flytta'],
+  copy: ['copy', 'kopiera', 'co'],
+  rotate: ['rotate', 'rotera', 'ro'],
+  mirror: ['mirror', 'spegla', 'mi'],
+  offset: ['offset', 'förskjut', 'forskjut', 'of'],
+  trim: ['trim', 'trimma', 'tr'],
+  extend: ['extend', 'förläng', 'forlang', 'ex'],
+  align: ['align', 'justera'],
 };
 
 /** Fit the view to the real geometry of all visible elements (render2d owns the extents logic). */

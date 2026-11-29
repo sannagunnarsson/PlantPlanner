@@ -71,15 +71,16 @@ test('select all skips hidden elements and the inactive alternative', async ({ p
   await expect(page.getByText(`${total - 2} objekt markerade`)).toBeVisible();
 });
 
-test('draw tools are disabled with a planned tooltip and hotkeys only notify', async ({ page }) => {
+test('unimplemented tools are disabled with a planned tooltip and hotkeys only notify', async ({ page }) => {
   await loadDemo(page);
-  const wallBtn = page.getByTestId('tool-wall');
+  // Wall/room/... are implemented in milestone 2; route (P) is still planned.
+  const wallBtn = page.getByTestId('tool-route');
   await expect(wallBtn).toBeDisabled();
   await expect(wallBtn).toHaveAttribute('title', /Planerad – milstolpe 2/);
   await expect(page.getByTestId('tool-select')).toBeEnabled();
 
   await page.getByTestId('canvas').click({ position: { x: 8, y: 8 } });
-  await page.keyboard.press('w');
-  await expect(page.getByText('Vägg: planerad – milstolpe 2').first()).toBeVisible();
+  await page.keyboard.press('p');
+  await expect(page.getByText('Ledning: planerad – milstolpe 2').first()).toBeVisible();
   await expect(page.getByTestId('tool-select')).toHaveAttribute('aria-pressed', 'true');
 });
