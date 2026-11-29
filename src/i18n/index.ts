@@ -19,8 +19,11 @@ import measure from './locales/measure';
 import networks from './locales/networks';
 import storage from './locales/storage';
 import library from './locales/library';
+import analysis from './locales/analysis';
+import view3d from './locales/view3d';
+import inspector from './locales/inspector';
 
-const bundles: LocaleBundle[] = [networks, storage, library, modify, measure, shell, canvas, engineering, commands];
+const bundles: LocaleBundle[] = [analysis, view3d, inspector, networks, storage, library, modify, measure, shell, canvas, engineering, commands];
 const dict: Record<Lang, Dict> = { sv: {}, en: {} };
 for (const b of bundles) {
   Object.assign(dict.sv, b.sv);
