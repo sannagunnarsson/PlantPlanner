@@ -22,18 +22,10 @@
 - `isElementVisible`/`inActiveAlternative` live in `src/commands/visibility.ts` (used by select-all, explorer, viewport). Command labels: `labelKey`/`labelVars` on `Command` + `HistoryEntry` (small addition in src/store/projectStore.ts), translated in the History tab via `cmd.*` keys (`src/i18n/locales/commands.ts`). Built-in layer names translate via `layer.<id>` keys (`src/ui/layerNames.ts`).
 - E2E: e2e/m1-qa-fixes.spec.ts; unit: src/commands/visibility.test.ts.
 
-## Next: Milestone 2 – Precision 2D CAD
-Flip `implemented` flags in src/ui/tools.ts as tools land: wall/room drawing with exact/relative/polar input (geometry.parseCoordinateInput via registerCommandHandler), openings on walls, obstacles, measure/dimension, rotate/mirror/copy/offset/trim/extend/align, snap tuning (grid vs nearest priority while dragging).
-Also: demo Alternative B lacks fuel conveyor and flue route.
-- Modify (CAD agent B): `src/commands/modify.ts` (rotate/copy/mirror/offset/trim/extend/align/distribute/resize/group; `expandGroups(project, ids)` for click-selects-group, `selectionBounds`), tools in `src/render2d/tools/modify/` (move/copy/rotate/mirror/offset/trim/extend/align; ghost previews = real command run on a throw-away Immer copy), shared menu/context/command-line actions in `src/ui/modifyActions.ts`. Unit tests: commands/modify.test.ts + tools/modify/tools.test.ts.
-- Modify limits: components cannot be resized per instance (size comes from the definition); reference images cannot be mirrored; trim/extend only for walls; offset only walls/rooms; openings are copied/mirrored only with their host wall; trimming deletes openings that no longer fit.
-- Modify browser-checked (viewport integration present): Rotate 90 (menu), copy/mirror(keep)/rotate via command line + clicks, undo; e2e/m2-modify.spec.ts (3 tests). Not browser-tested: offset/trim/extend/align tools and ghost previews by eye.
-- Measure/dimension/calibrate (agent C): tools in src/render2d/tools/measure (registered), import in src/import (PNG/JPEG/WebP/PDF p.1 via pdfjs-dist, 25 MB cap, 200 dpi, 8000 px cap), ReferenceImageProps.tsx. Pure logic unit-tested; not browser-verified until viewport wiring lands. Linear dimension only (angular/radial are measure-only, not stored).
-- Drawing + tool host (CAD agent A): viewport hosts the InteractiveTool contract (snapped/ortho ToolPoint, Shift toggles ortho, keys Enter/Esc/Backspace/Tab/Space via window capture, right-click = Enter, command-line input via registerCommandHandler, prompt in `tools/promptStore.ts` shown on canvas + command line, dynamic length/angle readout, isolate honoured). Tools in `src/render2d/tools/draw/` (wall, room, opening, obstacle, component) + `hjälp` command. Library click places components.
-- Drag-move now snaps the grabbed geometry's nearest grip (`render2d/moveSnap.ts`), so grid-only moves land on grid multiples (fixes the odd 5949/2852 issue).
-- Tests: draw/logic.test.ts, moveSnap.test.ts, e2e/m2-draw.spec.ts. Limits: new building elements are phase 'existing', components 'proposed'; with an anchor a single "2,5" is a length (use ';' for points); obstacle has no toolbar button (command `hinder`).
-
 - M2 QA fixes (round 2): group click-select keeps the whole group (pointerup uses expandGroups); reference-image warning is its own wrapping block; Esc in the command line forwards to the tool (one Esc = one step, then exit to select); obstacle in toolbar (B) and Rita menu, Kalibrera in Verktyg menu; status-bar snap popover (per-type checkboxes + angle step); isolate bar on canvas + status badge; typed dimension offset keeps its sign (positive = left of a→b); `roundMm`/`roundVec` (0.001 mm) in draw builders and modify commands; obstacle defaults to kind 'obstacle' named "Hinder N" (keyword pelare/balk/... changes kind and name); planned tooltips per tool via `plannedMilestone` (route = 3); label halos on dimension/measure text; new snap glyphs. Wall endpoints are not linked (DECISIONS #10, `hjälp`). Tests: e2e/m2-qa-fixes.spec.ts. Browser-checked in the Browser pane at 1600x960: items 2, 5, 6, 11, 12 (endpoint glyph only), 13.
+
+## Next: Milestone 3 – Industrial systems
+Route tool (manual routes snapped to ports, network colours), port compatibility, route metrics (lengths, bends, elevation, inclination), fuel storage module UI (storage calc), component definition editor (user-defined types), demo Alt B fuel/flue routes.
 
 ## Known issues
 - Wall endpoints are not linked: editing one wall does not move connected walls (no join/corner clean-up).
@@ -45,3 +37,5 @@ Also: demo Alternative B lacks fuel conveyor and flue route.
 
 - Labels: fit check is estimated; component labels can still overlap neighbours (boiler/conveyor in demo).
 - Pan via middle mouse/Space not covered by automated tests.
+- Esc in command line cancels the whole in-progress chain (Backspace removes one point).
+- PDF import not browser-verified by QA; perpendicular/port/centre snaps covered by unit tests only.
