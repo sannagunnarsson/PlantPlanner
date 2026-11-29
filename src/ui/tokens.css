@@ -1,0 +1,70 @@
+/*
+ * PlantPlanner design tokens. Light drafting-room palette: paper-white canvas,
+ * cool-grey chrome, one slate-blue accent. Drawing colours follow MEP conventions
+ * (supply red, return blue, ventilation green) seen in the reference images.
+ * Every UI colour, size and radius must come from these variables.
+ */
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+
+  /* Chrome */
+  --color-paper: #ffffff;        /* canvas, inputs */
+  --color-chrome: #f4f5f7;       /* panels, menubar */
+  --color-chrome-2: #eaecef;     /* panel headers, hover */
+  --color-rule: #d5d9de;         /* 1px separators */
+  --color-rule-strong: #b8bec6;
+  --color-ink: #1d2730;          /* primary text */
+  --color-ink-2: #4c5864;        /* secondary text, labels */
+  --color-ink-3: #808a95;        /* disabled, hints */
+
+  /* Accent: slate blue. Selection uses the brighter variant. */
+  --color-accent: #2f5d8a;
+  --color-accent-soft: #e3ebf4;
+  --color-select: #1673e6;
+
+  /* Status */
+  --color-danger: #b8322a;   /* collision */
+  --color-warn: #b7791f;     /* clearance warning */
+  --color-info: #3d6fa3;     /* missing information */
+  --color-ok: #2e7d4f;
+
+  /* Drawing: disciplines */
+  --color-draw-building: #2b3540;
+  --color-draw-fuel: #8a5a2b;
+  --color-draw-supply: #c8352e;
+  --color-draw-return: #2f5fd0;
+  --color-draw-vent: #2e8a57;
+  --color-draw-flue: #6b6f76;
+  --color-draw-elec: #c27c0e;
+  --color-draw-grid: #eef0f3;
+  --color-draw-grid-major: #dde1e6;
+
+  --radius-sm: 2px;
+  --radius-md: 3px;
+
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+}
+
+:root {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  color: var(--color-ink);
+  background: var(--color-chrome);
+  font-feature-settings: 'tnum' 1; /* tabular numbers everywhere */
+  -webkit-font-smoothing: antialiased;
+}
+
+html, body, #root { height: 100%; margin: 0; overflow: hidden; }
+
+*:focus-visible { outline: 2px solid var(--color-select); outline-offset: -1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
