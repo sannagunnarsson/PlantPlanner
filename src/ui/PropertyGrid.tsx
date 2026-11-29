@@ -80,7 +80,7 @@ function NumField({ label, value, unit, onCommit, disabled, decimals = 0, min }:
         onFocus={(e) => { setFocused(true); e.currentTarget.select(); }}
         onBlur={() => { setFocused(false); commit(); }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') { commit(); e.currentTarget.blur(); }
+          if (e.key === 'Enter') e.currentTarget.blur(); // blur commits exactly once
           else if (e.key === 'Escape') { e.stopPropagation(); setText(fmt(value)); e.currentTarget.blur(); }
         }}
       />
@@ -101,7 +101,7 @@ function TextField({ label, value, onCommit, disabled }: { label: string; value:
         onChange={(e) => setText(e.target.value)} onFocus={() => setFocused(true)}
         onBlur={() => { setFocused(false); commit(); }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') { commit(); e.currentTarget.blur(); }
+          if (e.key === 'Enter') e.currentTarget.blur(); // blur commits exactly once
           else if (e.key === 'Escape') { e.stopPropagation(); setText(value); e.currentTarget.blur(); }
         }}
       />

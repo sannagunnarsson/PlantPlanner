@@ -14,6 +14,8 @@
 - Geometry (`src/geometry`, 60 tests): vec, polygon (shoelace, PIP, self-intersection, miter offset), segment (intersect/trim/extend), transform (T·R·Mirror, ports/zones/footprint), walls/openings, snapping, collision (SAT + concave overlap + prisms), calibration, units.
 - Geometry conventions: touching = not overlapping (shared boundary only); snap priority endpoint/port > intersection > midpoint > center > perpendicular > nearest > grid, then ortho/angle constraint (length grid-rounded).
 - Geometry limits: offsetPolygon has no miter limit and no self-intersection repair; no holes; coordinate input uses ';' separator (',' only when unambiguous).
+- 2D viewport (CAD agent, `src/render2d`): SVG plan with adaptive grid, all element types, selection (click/window/crossing box), drag-move with snapping (one `moveElements` per drag), arrow nudge, context menu, fit-to-extents (`fitToExtents`, `zoom fit`/`zooma`). Pure logic + tests: viewTransform, hitTest/shapes. Drawing tools not built (milestone 2); labels are fixed pixel size so they overlap when zoomed far out.
+- Door swing convention: `left-*` hinges at wall-start side, `*-in` swings to the wall's left-hand side. Rooms/reference images are backdrops: drag from them starts a box select, click selects.
 
 ## Known issues
 (none yet)

@@ -30,7 +30,7 @@ export function useShortcuts() {
       if (mod || e.altKey) return;
       if (e.key === 'F3') { e.preventDefault(); ui.setSnap({ enabled: !ui.snap.enabled }); return; }
       if (e.key === 'F8') { e.preventDefault(); ui.setSnap({ ortho: !ui.snap.ortho }); return; }
-      if (e.key === 'Delete') {
+      if (e.key === 'Delete' || e.key === 'Backspace') {
         if (ui.selection.length) { proj.execute(deleteElements(ui.selection)); ui.select([]); }
         return;
       }

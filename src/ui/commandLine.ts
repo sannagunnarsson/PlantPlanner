@@ -4,6 +4,7 @@
  * registered last, so extensions registered with `registerCommandHandler` can override
  * them and parse coordinates ("1000,2000", "@500<90") while a drawing tool is active.
  */
+import { fitToExtents } from '@/render2d/fit';
 import { useUiStore, type ToolId } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
 import { deleteElements } from '@/commands/elements';
@@ -46,39 +47,9 @@ const TOOL_ALIASES: Record<ToolId, string[]> = {
   calibrate: ['calibrate', 'kalibrera'],
 };
 
-function canvasSize() {
-  const el = document.querySelector('[data-canvas]');
-  return { w: el?.clientWidth || 1000, h: el?.clientHeight || 700 };
-}
-
+/** Fit the view to the real geometry of all visible elements (render2d owns the extents logic). */
 function zoomExtents(): boolean {
-  const project = useProjectStore.getState().project;
-  if (!project) return false;
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  const add = (x: number, y: number) => {
-    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-  };
-  for (const el of Object.values(project.elements)) {
-    switch (el.type) {
-      case 'room': el.outline.forEach((p) => add(p.x, p.y)); break;
-      case 'wall': add(el.start.x, el.start.y); add(el.end.x, el.end.y); break;
-      case 'dimension': add(el.a.x, el.a.y); add(el.b.x, el.b.y); break;
-      case 'route': el.points.forEach((p) => add(p.x, p.y)); break;
-      case 'obstacle': case 'component': case 'reference-image': add(el.position.x, el.position.y); break;
-      case 'opening': break;
-    }
-  }
-  if (!isFinite(minX)) return false;
-  const { w, h } = canvasSize();
-  const pad = 1.1;
-  const spanX = Math.max(maxX - minX, 1000) * pad;
-  const spanY = Math.max(maxY - minY, 1000) * pad;
-  useUiStore.getState().setCamera({
-    center: { x: (minX + maxX) / 2, y: (minY + maxY) / 2 },
-    scale: Math.min(w / spanX, h / spanY),
-  });
-  return true;
+  return fitToExtents();
 }
 
 export function zoomBy(factor: number) {
