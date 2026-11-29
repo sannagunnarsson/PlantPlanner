@@ -39,10 +39,12 @@ export function dimensionOffsetFromCursor(a: Vec2, b: Vec2, cursor: Vec2): numbe
   return dot(sub(cursor, a), perp(d));
 }
 
-/** Sign of the offset side for a typed (unsigned) distance, taken from the cursor side. */
-export function applyTypedOffset(a: Vec2, b: Vec2, cursor: Vec2, typedMm: number): number {
-  const s = Math.sign(dimensionOffsetFromCursor(a, b, cursor)) || 1;
-  return s * Math.abs(typedMm);
+/**
+ * Offset for a typed distance: the sign is respected (positive = left of a->b, negative = right),
+ * independent of where the cursor is.
+ */
+export function applyTypedOffset(typedMm: number): number {
+  return typedMm;
 }
 
 export type DimensionDraft = Pick<DimensionElement, 'a' | 'b' | 'offsetMm'>;

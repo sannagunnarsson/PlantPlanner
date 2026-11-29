@@ -594,7 +594,10 @@ export function Viewport2D() {
     } else if (d.kind === 'pending') {
       // plain click
       if (d.hit) {
-        if ((ui.selection.length > 1 || d.backdrop) && !d.additive) ui.select([d.hit]);
+        if ((ui.selection.length > 1 || d.backdrop) && !d.additive) {
+          const proj = useProjectStore.getState().project;
+          ui.select(proj ? expandGroups(proj, [d.hit]) : [d.hit]);
+        }
       } else if (!d.additive) ui.select([]);
     } else if (d.kind === 'box') {
       const sp = pointer(e);
@@ -838,6 +841,21 @@ export function Viewport2D() {
           }}
         >
           {snapLabel(snapHit.kind)}
+        </div>
+      )}
+      {isolateIds.length > 0 && (
+        <div
+          data-testid="isolate-bar"
+          onPointerDown={(e) => e.stopPropagation()}
+          style={{
+            position: 'absolute', left: '50%', top: toolPrompt ? 34 : 8, transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 8,
+            padding: '2px 4px 2px 10px', background: 'var(--color-paper)', color: 'var(--color-ink)', border: '1px solid var(--color-accent)',
+            fontSize: 'var(--text-xs)', borderRadius: 'var(--radius-sm)', whiteSpace: 'nowrap', zIndex: 5,
+          }}
+        >
+          <span>{t('shell.isolate.bar', { n: isolateIds.length })}</span>
+          <span aria-hidden>—</span>
+          <button type="button" className="pp-btn pp-bordered" style={{ height: 20 }} onClick={() => useUiStore.getState().setIsolate([])}>{t('shell.isolate.end')}</button>
         </div>
       )}
       {toolPrompt && (

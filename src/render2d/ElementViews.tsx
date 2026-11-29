@@ -29,8 +29,10 @@ export function ScreenFrame({ at, rotateDeg = 0, children }: { at: Vec2; rotateD
   );
 }
 
-export function Label({ at, text, size = 11, color = 'var(--color-ink)', rotateDeg, dy = 0, weight = 400 }: {
+export function Label({ at, text, size = 11, color = 'var(--color-ink)', rotateDeg, dy = 0, weight = 400, halo = 3 }: {
   at: Vec2; text: string; size?: number; color?: string; rotateDeg?: number; dy?: number; weight?: number;
+  /** Paper-coloured halo width in px (drawn behind the glyphs via paint-order). */
+  halo?: number;
 }) {
   return (
     <ScreenFrame at={at} rotateDeg={rotateDeg}>
@@ -42,7 +44,7 @@ export function Label({ at, text, size = 11, color = 'var(--color-ink)', rotateD
         fontWeight={weight}
         fill={color}
         stroke="var(--color-paper)"
-        strokeWidth={3}
+        strokeWidth={halo}
         strokeLinejoin="round"
         paintOrder="stroke"
         style={{ fontFamily: 'var(--font-sans)', fontFeatureSettings: "'tnum' 1" }}
@@ -293,7 +295,7 @@ export const DimensionView = memo(function DimensionView({ el }: { el: Dimension
       <line x1={g.a2.x} y1={g.a2.y} x2={g.b2.x} y2={g.b2.y} {...hair} />
       {tick(g.a2)}
       {tick(g.b2)}
-      <Label at={mid} text={formatNumber(lang, g.length, 0)} rotateDeg={-readable} dy={-9} size={11} color="var(--color-ink)" />
+      <Label at={mid} text={formatNumber(lang, g.length, 0)} rotateDeg={-readable} dy={-9} size={11} color="var(--color-ink)" halo={5} />
     </g>
   );
 });

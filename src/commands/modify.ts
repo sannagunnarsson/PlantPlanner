@@ -11,7 +11,7 @@ import type { Command } from '@/store/projectStore';
 import type { Element, Id, OpeningElement, Project, Vec2, WallElement } from '@/domain/schema';
 import {
   add, boundingBox, componentFootprint, dist, ensureCCW, extendToBoundary, imageToWorld, isSelfIntersecting, len,
-  normalizeAngleDeg, offsetPolygon, perp, rectanglePolygon, rotate, scale, signedArea, trimAtCutter,
+  normalizeAngleDeg, offsetPolygon, perp, rectanglePolygon, rotate, roundMm, roundVec, scale, signedArea, trimAtCutter,
   validateOpeningOnWall, wallDirection, wallOutline, EPS, type BBox,
 } from '@/geometry';
 import { isEditable, newId } from './elements';
@@ -41,8 +41,8 @@ const uniq = (ids: readonly Id[]): Id[] => Array.from(new Set(ids));
 function mapPoints(el: Element, f: (p: Vec2) => Vec2): void {
   const set = (p: Vec2) => {
     const q = f(p);
-    p.x = q.x;
-    p.y = q.y;
+    p.x = roundMm(q.x);
+    p.y = roundMm(q.y);
   };
   switch (el.type) {
     case 'room':
@@ -420,10 +420,10 @@ export function offsetElement(id: Id, distanceMm: number, side: OffsetSide): { c
         delete c.groupId;
         adoptCopy(d, src, c);
         if (c.type === 'wall' && !Array.isArray(res)) {
-          c.start = res.start;
-          c.end = res.end;
+          c.start = roundVec(res.start);
+          c.end = roundVec(res.end);
         } else if (c.type === 'room' && Array.isArray(res)) {
-          c.outline = res;
+          c.outline = res.map(roundVec);
         } else return;
         d.elements[c.id] = c;
       },
@@ -439,8 +439,8 @@ function setWallEnds(d: Doc, wall: WallElement, start: Vec2, end: Vec2): void {
   // Distance along the old wall from old start to the new start (signed: positive = start moved inwards).
   const dir = wallDirection(wall);
   const along = (start.x - wall.start.x) * dir.x + (start.y - wall.start.y) * dir.y;
-  wall.start = { x: start.x, y: start.y };
-  wall.end = { x: end.x, y: end.y };
+  wall.start = roundVec(start);
+  wall.end = roundVec(end);
   if (shiftStart > EPS && Math.abs(along) > EPS) {
     for (const o of Object.values(d.elements)) if (o.type === 'opening' && o.hostWallId === wall.id) o.offsetAlongMm -= along;
   }
@@ -589,7 +589,7 @@ export function resizeElement(id: Id, spec: ResizeSpec): Command {
       if (el.type === 'wall' && ok(spec.lengthMm)) {
         const dir = wallDirection(el);
         const u = len(dir) > EPS ? dir : { x: 1, y: 0 };
-        el.end = { x: el.start.x + u.x * spec.lengthMm, y: el.start.y + u.y * spec.lengthMm };
+        el.end = roundVec({ x: el.start.x + u.x * spec.lengthMm, y: el.start.y + u.y * spec.lengthMm });
       } else if (el.type === 'obstacle') {
         if (ok(spec.widthMm)) el.widthMm = spec.widthMm;
         if (ok(spec.depthMm)) el.depthMm = spec.depthMm;
@@ -609,7 +609,7 @@ export function setWallLengthAngle(id: Id, lengthMm: number, angleDeg: number): 
       const el = d.elements[id];
       if (el?.type !== 'wall' || !isEditable(d, el) || !(lengthMm > 0)) return;
       const u = rotate({ x: 1, y: 0 }, angleDeg);
-      el.end = { x: el.start.x + u.x * lengthMm, y: el.start.y + u.y * lengthMm };
+      el.end = roundVec({ x: el.start.x + u.x * lengthMm, y: el.start.y + u.y * lengthMm });
     },
   };
 }

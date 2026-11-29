@@ -38,6 +38,16 @@ function setup(els: Element[]): Project {
 const st = () => useProjectStore.getState();
 const el = <T extends Element>(id: string) => st().project!.elements[id] as T;
 
+describe('float noise', () => {
+  it('rotation by 30 degrees stores coordinates rounded to 0.001 mm', () => {
+    setup([wall('w', 2000, 0, 4000, 0)]);
+    st().execute(rotateElements(['w'], { x: 0, y: 0 }, 30));
+    const w = el<WallElement>('w');
+    for (const v of [w.start.x, w.start.y, w.end.x, w.end.y]) expect(Math.round(v * 1000) / 1000).toBe(v);
+    expect(w.start.y).toBe(1000);
+  });
+});
+
 describe('rotateElements', () => {
   it('rotates 90 degrees exactly (no float drift)', () => {
     setup([wall('w', 1000, 0, 3000, 0)]);
@@ -230,8 +240,9 @@ describe('align / distribute / resize', () => {
     const box = (id: string) => { const o = el<ObstacleElement>(id); return [o.position.x - o.widthMm / 2, o.position.x + o.widthMm / 2]; };
     const order = ['a', 'b', 'd', 'c'].map(box);
     const gaps = order.slice(1).map((b, i) => b[0]! - order[i]![1]!);
-    expect(gaps[0]).toBeCloseTo(gaps[1]!, 9);
-    expect(gaps[1]).toBeCloseTo(gaps[2]!, 9);
+    // coordinates are rounded to 0.001 mm (roundMm), so gaps agree to 2 decimals
+    expect(gaps[0]).toBeCloseTo(gaps[1]!, 2);
+    expect(gaps[1]).toBeCloseTo(gaps[2]!, 2);
   });
   it('resizes walls (start kept), obstacles (centre kept) and ignores components', () => {
     setup([wall('w', 1000, 1000, 1000, 3000), obstacle('o', 500, 500), comp('c', 0, 0)]);

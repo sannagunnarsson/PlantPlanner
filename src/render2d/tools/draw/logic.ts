@@ -4,11 +4,12 @@ import type {
 } from '@/domain/schema';
 import {
   EPS, add, area, dedupePolygon, dot, ensureCCW, isSelfIntersecting, normalizeAngleDeg, rotate, scale, sub,
-  validateOpeningOnWall, vecNearlyEqual, wallDirection, wallLength, closestPointOnSegment, dist, type OpeningFitReason, type Vec2,
+  roundMm, roundVec, validateOpeningOnWall, vecNearlyEqual, wallDirection, wallLength, closestPointOnSegment, dist, type OpeningFitReason, type Vec2,
 } from '@/geometry';
 import { newId } from '@/commands/elements';
 
-const copy = (p: Vec2): Vec2 => ({ x: p.x, y: p.y });
+/** Copy a point, rounded to 0.001 mm (float noise from snapping/trig never reaches the model). */
+const copy = (p: Vec2): Vec2 => roundVec(p);
 
 // ---- point chain (walls, rooms) ---------------------------------------------------------------
 
@@ -104,11 +105,11 @@ export function buildRoom(outline: readonly Vec2[], o: RoomOptions): RoomElement
 }
 
 /** Next free "Rum N" number: one more than the highest N already used by "<prefix> N" names, else count+1. */
-export function nextRoomNumber(elements: Readonly<Record<Id, Element>>, prefix: string): number {
+export function nextRoomNumber(elements: Readonly<Record<Id, Element>>, prefix: string, type: Element['type'] = 'room'): number {
   let max = 0;
   const re = new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(\\d+)$`);
   for (const e of Object.values(elements)) {
-    if (e.type !== 'room') continue;
+    if (e.type !== type) continue;
     const m = re.exec(e.name.trim());
     if (m) max = Math.max(max, Number(m[1]));
   }
@@ -176,7 +177,7 @@ export function placeOpening(wall: WallElement, offsetAlongMm: number, d: Openin
     notes: '',
     hostWallId: wall.id,
     openingKind: d.openingKind,
-    offsetAlongMm,
+    offsetAlongMm: roundMm(offsetAlongMm),
     widthMm: d.widthMm,
     heightMm: d.heightMm,
     sillHeightMm: d.sillHeightMm,
@@ -207,12 +208,12 @@ export const OBSTACLE_DEFAULTS: Record<ObstacleKind, { heightMm: number; baseEle
 export function buildObstacle(
   kind: ObstacleKind,
   rect: { position: Vec2; widthMm: number; depthMm: number },
-  o: { rotationDeg: number; heightMm: number; baseElevationMm: number; levelId: Id; layerId: Id },
+  o: { rotationDeg: number; heightMm: number; baseElevationMm: number; levelId: Id; layerId: Id; name?: string },
 ): ObstacleElement {
   return {
     id: newId('obst'),
     type: 'obstacle',
-    name: '',
+    name: o.name ?? '',
     levelId: o.levelId,
     layerId: o.layerId,
     phase: 'existing',
@@ -223,8 +224,8 @@ export function buildObstacle(
     obstacleKind: kind,
     position: copy(rect.position),
     rotationDeg: normalizeAngleDeg(o.rotationDeg),
-    widthMm: rect.widthMm,
-    depthMm: rect.depthMm,
+    widthMm: roundMm(rect.widthMm),
+    depthMm: roundMm(rect.depthMm),
     heightMm: o.heightMm,
     baseElevationMm: o.baseElevationMm,
   };

@@ -119,6 +119,11 @@ describe('obstacle and component placement', () => {
     const o = buildObstacle('column', r, { rotationDeg: 450, heightMm: 3000, baseElevationMm: 0, levelId: 'l', layerId: 'b' });
     expect(o.rotationDeg).toBe(90);
   });
+  it('draw builders round coordinates to 0.001 mm', () => {
+    const walls = buildWallChain([{ x: 0.1 + 0.2, y: 0 }, { x: 2999.9999999999995, y: 1000.0000004 }], false, W);
+    expect(walls[0]!.start.x).toBe(0.3);
+    expect(walls[0]!.end).toEqual({ x: 3000, y: 1000 });
+  });
   it('component instance: centre at cursor, rotation and alternative', () => {
     const def = { id: 'd1', name: 'Panna', widthMm: 2000, depthMm: 1000 } as ComponentDefinition;
     const c = buildComponent(def, { x: 5000, y: 3000 }, 450, { levelId: 'l', layerId: 'layer-equipment', activeAlternativeId: 'alt-a' });

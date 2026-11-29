@@ -75,7 +75,7 @@ const rows: Array<[string, string, string]> = [
   ['canvas.help.options', 'Alternativ: vägg t/h · rum v (väggar), rumstyp, z, h · öppning b/h, dörr/fönster/öppning/lucka · hinder s b;d, r, h · komponent vinkel.', 'Options: wall t/h · room v (walls), room kind, z, h · opening b/h, door/window/opening/hatch · obstacle s w;d, r, h · component angle.'],
   ['canvas.help.keys', 'Tangenter: Enter/högerklick klar · Esc avbryt · Backsteg ångra punkt · Mellanslag/Tab vrid/vänd · F3 snapp · F8 ortho · mellanmus/Mellanslag+dra panorera.', 'Keys: Enter/right-click done · Esc cancel · Backspace undo point · Space/Tab rotate/flip · F3 snap · F8 ortho · middle mouse/Space+drag pan.'],
   ['canvas.help.constraints', 'Låsningar som stöds: ortho, vinkelsteg, inmatad längd/vinkel, rutnät, objektsnapp, öppning bunden till värdvägg, låsta objekt.', 'Supported constraints: ortho, angle step, typed length/angle, grid, object snaps, opening bound to host wall, locked elements.'],
-  ['canvas.help.notSupported', 'Stöds inte: parametriska låsningar mellan objekt (parallell, lika, fast avstånd).', 'Not supported: parametric constraints between objects (parallel, equal, fixed distance).'],
+  ['canvas.help.notSupported', 'Stöds inte: parametriska låsningar mellan objekt (parallell, lika, fast avstånd). Väggars ändpunkter är inte länkade: att ändra en vägg flyttar inte angränsande väggar.', 'Not supported: parametric constraints between objects (parallel, equal, fixed distance). Wall endpoints are not linked: editing one wall does not move connected walls.'],
 ];
 
 const bundle: LocaleBundle = { sv: {}, en: {} };

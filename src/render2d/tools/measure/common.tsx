@@ -35,5 +35,5 @@ export function Seg({ a, b, dash }: { a: Vec2; b: Vec2; dash?: boolean }) {
 }
 
 export function Tag({ at, text }: { at: Vec2; text: string }): ReactNode {
-  return <Label at={at} text={text} color={OVERLAY} weight={600} dy={-10} />;
+  return <Label at={at} text={text} color={OVERLAY} weight={600} dy={-10} halo={5} />;
 }

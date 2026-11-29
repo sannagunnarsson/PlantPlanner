@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { angleBetweenDeg, angleDeg, cross, dist, normalize, normalizeAngleDeg, rotate, lerp, cross3, normalize3 } from './vec';
+import { roundMm, roundVec, angleBetweenDeg, angleDeg, cross, dist, normalize, normalizeAngleDeg, rotate, lerp, cross3, normalize3 } from './vec';
 
 describe('vec', () => {
   it('rotates exactly by 90, 180, -90 and 270', () => {
@@ -29,3 +29,17 @@ describe('vec', () => {
     expect(normalize3({ x: 0, y: 0, z: 5 })).toEqual({ x: 0, y: 0, z: 1 });
   });
 });
+
+describe('roundMm', () => {
+  it('rounds float noise to 0.001 mm and never returns -0', () => {
+    expect(roundMm(2999.9999999999995)).toBe(3000);
+    expect(roundMm(1000.00049)).toBe(1000);
+    expect(roundMm(1234.5678)).toBe(1234.568);
+    expect(Object.is(roundMm(-1e-9), 0)).toBe(true);
+    expect(roundVec({ x: 0.1 + 0.2, y: 5949.0000001 })).toEqual({ x: 0.3, y: 5949 });
+  });
+  it('rotating a point by 30 degrees and rounding gives a clean value', () => {
+    expect(roundVec(rotate({ x: 2000, y: 0 }, 30)).y).toBe(1000);
+  });
+});
+

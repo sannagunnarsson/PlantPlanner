@@ -5,7 +5,7 @@ import { useProjectStore, type HistoryEntry } from '@/store/projectStore';
 import { useShellStore } from './shellStore';
 import { runCommand } from './commandLine';
 import { useToolPrompt } from '@/render2d/tools/promptStore';
-import { forwardToolKey } from '@/render2d/Viewport2D';
+import { forwardToolKey, hasActiveTool } from '@/render2d/Viewport2D';
 
 export function BottomPanel() {
   const t = useT();
@@ -94,7 +94,16 @@ function CommandTab() {
               e.preventDefault();
               histIdx.current = Math.max(histIdx.current - 1, -1);
               setValue(hist.current[histIdx.current] ?? '');
-            } else if (e.key === 'Escape') { setValue(''); e.currentTarget.blur(); e.stopPropagation(); }
+            } else if (e.key === 'Escape') {
+              // Same as on the canvas: one Esc = one step back (cancel the tool step, else leave the tool).
+              e.stopPropagation();
+              setValue('');
+              if (hasActiveTool() && !forwardToolKey('Escape')) {
+                useUiStore.getState().setTool('select');
+                useUiStore.getState().select([]);
+              }
+              e.currentTarget.blur(); // focus returns to the canvas, so the next Esc/shortcut behaves as there
+            }
           }}
         />
       </div>

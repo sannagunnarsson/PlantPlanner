@@ -40,7 +40,7 @@ const TOOL_ALIASES: Partial<Record<ToolId, string[]>> = {
   wall: ['wall', 'vägg', 'vagg', 'w'],
   room: ['room', 'rum', 'r'],
   opening: ['opening', 'öppning', 'oppning', 'door', 'dörr', 'o'],
-  obstacle: ['obstacle', 'hinder'],
+  obstacle: ['obstacle', 'hinder', 'b'],
   component: ['component', 'komponent', 'c'],
   route: ['route', 'ledning', 'rutt', 'pipe', 'rör', 'p'],
   measure: ['measure', 'mät', 'mat', 'dist', 'm'],

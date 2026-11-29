@@ -33,7 +33,12 @@ Also: demo Alternative B lacks fuel conveyor and flue route.
 - Drag-move now snaps the grabbed geometry's nearest grip (`render2d/moveSnap.ts`), so grid-only moves land on grid multiples (fixes the odd 5949/2852 issue).
 - Tests: draw/logic.test.ts, moveSnap.test.ts, e2e/m2-draw.spec.ts. Limits: new building elements are phase 'existing', components 'proposed'; with an anchor a single "2,5" is a length (use ';' for points); obstacle has no toolbar button (command `hinder`).
 
+- M2 QA fixes (round 2): group click-select keeps the whole group (pointerup uses expandGroups); reference-image warning is its own wrapping block; Esc in the command line forwards to the tool (one Esc = one step, then exit to select); obstacle in toolbar (B) and Rita menu, Kalibrera in Verktyg menu; status-bar snap popover (per-type checkboxes + angle step); isolate bar on canvas + status badge; typed dimension offset keeps its sign (positive = left of a→b); `roundMm`/`roundVec` (0.001 mm) in draw builders and modify commands; obstacle defaults to kind 'obstacle' named "Hinder N" (keyword pelare/balk/... changes kind and name); planned tooltips per tool via `plannedMilestone` (route = 3); label halos on dimension/measure text; new snap glyphs. Wall endpoints are not linked (DECISIONS #10, `hjälp`). Tests: e2e/m2-qa-fixes.spec.ts. Browser-checked in the Browser pane at 1600x960: items 2, 5, 6, 11, 12 (endpoint glyph only), 13.
+
 ## Known issues
+- Wall endpoints are not linked: editing one wall does not move connected walls (no join/corner clean-up).
+- Snap glyphs other than endpoint (midpoint, intersection, centre, perpendicular, nearest, port) not inspected by eye.
+- Modify coordinates are rounded to 0.001 mm, so distribute gaps are equal only to that precision.
 - Component/room labels are hidden when estimated text width (0.6 x font px x chars) exceeds the footprint's screen width; this is an estimate, not measured text, and labels of overlapping elements (e.g. room name under a component) can still collide.
 - Locked-element notices for Delete reuse `canvas.locked`/`canvas.lockedSome` (wording generalised to "cannot be changed").
 - Visual checks done in the ~800x600 Browser pane only.

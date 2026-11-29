@@ -3,43 +3,43 @@ import { t } from '@/i18n';
 
 const R = 6;
 
-/** Snap glyph at a screen position: square endpoint/port, triangle midpoint, X intersection, circle centre... */
+/**
+ * Snap glyph (12 px) at a screen position, accent colour with a paper halo so it stays visible on
+ * walls: square endpoint, triangle midpoint, X intersection, circle centre, perpendicular symbol,
+ * hourglass nearest, diamond port.
+ */
 export function SnapMarker({ x, y, kind }: { x: number; y: number; kind: SnapKind }) {
-  const common = { fill: 'none', stroke: 'var(--color-ok)', strokeWidth: 1.75 } as const;
-  let glyph;
+  let d: string;
   switch (kind) {
     case 'endpoint':
-      glyph = <rect x={-R} y={-R} width={2 * R} height={2 * R} {...common} />;
+      d = `M${-R} ${-R}H${R}V${R}H${-R}Z`;
       break;
     case 'port':
-      glyph = (
-        <>
-          <rect x={-R} y={-R} width={2 * R} height={2 * R} {...common} />
-          <circle r={2} {...common} />
-        </>
-      );
+      d = `M0 ${-R - 1}L${R + 1} 0L0 ${R + 1}L${-R - 1} 0Z`;
       break;
     case 'midpoint':
-      glyph = <path d={`M${-R} ${R - 1}L${R} ${R - 1}L0 ${-R}Z`} {...common} />;
+      d = `M${-R} ${R - 1}H${R}L0 ${-R}Z`;
       break;
     case 'intersection':
-      glyph = <path d={`M${-R} ${-R}L${R} ${R}M${-R} ${R}L${R} ${-R}`} {...common} />;
+      d = `M${-R} ${-R}L${R} ${R}M${-R} ${R}L${R} ${-R}`;
       break;
     case 'center':
-      glyph = <circle r={R} {...common} />;
+      d = `M${-R} 0A${R} ${R} 0 1 0 ${R} 0A${R} ${R} 0 1 0 ${-R} 0Z`;
       break;
     case 'perpendicular':
-      glyph = <path d={`M${-R} ${-R}V${R}H${R}M${-R} 0H0V${R}`} {...common} />;
+      d = `M${-R} ${-R}V${R}H${R}M${-R} ${R - 6}H${-R + 6}V${R}`;
       break;
     case 'nearest':
-      glyph = <path d={`M${-R} ${-R}H${R}L${-R} ${R}H${R}Z`} {...common} />;
+      d = `M${-R} ${-R}H${R}L${-R} ${R}H${R}Z`;
       break;
     default:
-      glyph = <path d={`M${-R} 0H${R}M0 ${-R}V${R}`} {...common} strokeWidth={1.25} />;
+      d = `M${-R} 0H${R}M0 ${-R}V${R}`;
   }
+  const common = { d, fill: 'none', strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
   return (
-    <g transform={`translate(${x} ${y})`} pointerEvents="none">
-      {glyph}
+    <g transform={`translate(${x} ${y})`} pointerEvents="none" data-testid="snap-marker" data-kind={kind}>
+      <path {...common} stroke="var(--color-paper)" strokeWidth={5} />
+      <path {...common} stroke="var(--color-accent)" strokeWidth={2} />
     </g>
   );
 }

@@ -70,7 +70,7 @@ export function createDimensionTool(): InteractiveTool {
       if (a && b) {
         const l = parseLength(text);
         if (!l.ok || l.value === 0) return false;
-        commit(applyTypedOffset(a, b, cursor ?? midpoint(a, b), l.value), ctx);
+        commit(applyTypedOffset(l.value), ctx);
         return true;
       }
       const pt = parsePointText(text, a);

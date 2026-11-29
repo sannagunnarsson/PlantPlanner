@@ -52,6 +52,7 @@ export function ReferenceImageProps({ el }: { el: ReferenceImageElement }) {
   const editable = project ? isEditable(project, el) : false;
   const set = (patch: Partial<ReferenceImageElement>) => execute(updateElement(el.id, patch));
   const pct = Math.round(el.opacity * 100);
+  const scaleText = el.mmPerPixel.toFixed(4).replace('.', ',');
   return (
     <div>
       <Prop label={t('meas.props.opacity')}>
@@ -66,21 +67,24 @@ export function ReferenceImageProps({ el }: { el: ReferenceImageElement }) {
       <Num label={t('meas.props.posX')} value={el.position.x} unit="mm" disabled={!editable} onCommit={(v) => set({ position: { ...el.position, x: v } })} />
       <Num label={t('meas.props.posY')} value={el.position.y} unit="mm" disabled={!editable} onCommit={(v) => set({ position: { ...el.position, y: v } })} />
       <Prop label={t('meas.props.scale')}>
-        <span className="pp-ro" style={{ flex: 1 }}>{el.mmPerPixel.toFixed(4).replace('.', ',')}</span>
+        <span className="pp-ro" style={{ flex: 'none', overflow: 'visible' }} title={`${scaleText} mm/px`} data-testid="ref-scale">{scaleText}</span>
         <span className="pp-unit">mm/px</span>
-        <button className="pp-btn pp-bordered" disabled={!editable} onClick={() => requestTool('calibrate')}>
+      </Prop>
+      <div style={{ padding: '3px 6px 3px 6px', borderTop: '1px solid var(--color-rule)' }}>
+        <button className="pp-btn pp-bordered" style={{ width: '100%' }} disabled={!editable} onClick={() => requestTool('calibrate')}>
           <Ruler size={13} />{t('meas.props.calibrate')}
         </button>
-      </Prop>
+      </div>
       <Prop label={t('meas.props.calibrated')}>
         <span className="pp-ro" style={{ flex: 1 }}>{el.calibrated ? t('shell.yes') : t('shell.no')}</span>
       </Prop>
       {!el.calibrated && (
-        <div className="pp-prop" role="alert" style={{ color: 'var(--color-danger)' }}>
-          <div className="pp-prop-val" style={{ gap: 6, alignItems: 'flex-start' }}>
-            <TriangleAlert size={14} style={{ flex: 'none' }} />
-            <span>{t('meas.props.uncalibratedWarning')}</span>
-          </div>
+        <div
+          role="alert" data-testid="ref-uncalibrated-warning"
+          style={{ display: 'flex', gap: 6, alignItems: 'flex-start', padding: '4px 6px', borderTop: '1px solid var(--color-rule)', color: 'var(--color-danger)', whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.35 }}
+        >
+          <TriangleAlert size={14} style={{ flex: 'none', marginTop: 1 }} />
+          <span style={{ minWidth: 0 }}>{t('meas.props.uncalibratedWarning')}</span>
         </div>
       )}
       <Prop label={t('shell.f.locked')}>

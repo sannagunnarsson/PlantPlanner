@@ -11,7 +11,7 @@ import { addElements } from '@/commands/elements';
 import { registerTool } from '../registry';
 import type { InteractiveTool, ToolContext } from '../types';
 import { angleOption, keyword, lengthOption, looksLikePoint, matchOption, parsePointInput } from './input';
-import { buildObstacle, OBSTACLE_DEFAULTS, rectFromCorners, type ObstacleKind } from './logic';
+import { buildObstacle, nextRoomNumber, OBSTACLE_DEFAULTS, rectFromCorners, type ObstacleKind } from './logic';
 import { PGroup, PPolyline, PVertex } from './preview';
 
 export const OBSTACLE_KINDS: Record<string, ObstacleKind> = {
@@ -23,7 +23,7 @@ export const OBSTACLE_KINDS: Record<string, ObstacleKind> = {
 };
 
 export function createObstacleTool(): InteractiveTool {
-  let kind: ObstacleKind = 'column';
+  let kind: ObstacleKind = 'obstacle';
   let first: Vec2 | null = null;
   let cursor: Vec2 | null = null;
   let rotationDeg = 0;
@@ -46,6 +46,7 @@ export function createObstacleTool(): InteractiveTool {
     const d = OBSTACLE_DEFAULTS[kind];
     const el = buildObstacle(kind, rect, {
       rotationDeg, heightMm: heightMm ?? d.heightMm, baseElevationMm: d.baseElevationMm, levelId: ctx.levelId, layerId: ctx.layerFor('obstacle'),
+      name: `${kindName()} ${nextRoomNumber(ctx.project.elements, kindName(), 'obstacle')}`,
     });
     ctx.execute(addElements([el]));
     ctx.select([el.id]);

@@ -39,9 +39,10 @@ describe('dimension geometry', () => {
     expect(dimensionGeom({ a, b, offsetMm: off }).a2.y).toBeCloseTo(700, 9);
     expect(dimensionGeom({ a, b, offsetMm: off }).length).toBe(4000);
   });
-  it('typed distance takes the side of the cursor', () => {
-    expect(applyTypedOffset(a, b, { x: 1, y: -50 }, 600)).toBe(-600);
-    expect(applyTypedOffset(a, b, { x: 1, y: 50 }, -600)).toBe(600);
+  it('typed offset keeps its sign (positive = left of a->b)', () => {
+    expect(applyTypedOffset(600)).toBe(600);
+    expect(applyTypedOffset(-600)).toBe(-600);
+    expect(dimensionGeom({ a, b, offsetMm: applyTypedOffset(-600) }).a2.y).toBeLessThan(0);
   });
   it('rejects zero-length dimensions', () => {
     expect(makeDimensionDraft(a, a, 500)).toBeNull();

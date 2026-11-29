@@ -6,7 +6,7 @@ import { useProjectStore } from '@/store/projectStore';
 import { setHidden, setLocked } from '@/commands/elements';
 import { deleteSelection } from './selectionActions';
 import { useShellStore } from './shellStore';
-import { TOOLS, mod, requestTool, isToolImplemented } from './tools';
+import { TOOLS, mod, requestTool, isToolImplemented, plannedMilestoneOf } from './tools';
 import { openReferenceImagePicker } from '@/import/referenceImage';
 import { alignSelection, distributeSelection, groupSelection, rotateSelectionBy, selectionHasGroup, toggleIsolate, ungroupSelection } from './modifyActions';
 import { ALIGN_MODES } from '@/commands/modify';
@@ -45,7 +45,7 @@ function useMenus(): Menu[] {
   const planned = (label: string): Item => ({ label, planned: true });
   const toolItem = (id: ToolId, def: (typeof TOOLS)[number], shortcut = def.key): Item => ({
     label: t(`shell.tool.${id}`), shortcut, checked: ui.tool === id, disabled: !has,
-    planned: !isToolImplemented(id), plannedTitle: t('shell.plannedM2'), onSelect: () => void requestTool(id),
+    planned: !isToolImplemented(id), plannedTitle: t('shell.plannedMilestone', { m: plannedMilestoneOf(id) }), onSelect: () => void requestTool(id),
   });
 
   return [
@@ -106,7 +106,7 @@ function useMenus(): Menu[] {
     {
       id: 'draw', label: t('shell.menu.draw'),
       items: [
-        ...(['wall', 'room', 'opening', 'component', 'route', 'dimension'] as const).map((id): Item => {
+        ...(['wall', 'room', 'opening', 'obstacle', 'component', 'route', 'dimension'] as const).map((id): Item => {
           const def = TOOLS.find((x) => x.id === id)!;
           return toolItem(id, def);
         }),
@@ -158,6 +158,7 @@ function useMenus(): Menu[] {
       id: 'tools', label: t('shell.menu.tools'),
       items: [
         toolItem('measure', TOOLS.find((x) => x.id === 'measure')!),
+        { label: t('shell.tool.calibrate'), checked: ui.tool === 'calibrate', disabled: !has, onSelect: () => void requestTool('calibrate') },
         'sep',
         { label: t('shell.snap'), shortcut: 'F3', checked: ui.snap.enabled, onSelect: () => ui.setSnap({ enabled: !ui.snap.enabled }) },
         { label: t('shell.grid'), checked: ui.snap.grid, onSelect: () => ui.setSnap({ grid: !ui.snap.grid }) },

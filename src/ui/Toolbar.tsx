@@ -2,7 +2,7 @@ import { Undo2, Redo2, Magnet } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useUiStore, type ViewMode } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
-import { TOOLS, isToolImplemented, mod, requestTool } from './tools';
+import { TOOLS, isToolImplemented, mod, plannedMilestoneOf, requestTool } from './tools';
 
 export function Toolbar() {
   const t = useT();
@@ -31,7 +31,7 @@ export function Toolbar() {
         return (
           <button
             key={id} type="button" className={`pp-btn pp-icon-btn${tool === id ? ' is-active' : ''}`} data-testid={`tool-${id}`}
-            title={implemented ? label : `${label} – ${t('shell.plannedM2')}`} aria-label={label} aria-pressed={tool === id} disabled={!hasProject || !implemented}
+            title={implemented ? label : `${label} – ${t('shell.plannedMilestone', { m: plannedMilestoneOf(id) })}`} aria-label={label} aria-pressed={tool === id} disabled={!hasProject || !implemented}
             onClick={() => requestTool(id)}
           >
             <Icon size={15} strokeWidth={1.75} />

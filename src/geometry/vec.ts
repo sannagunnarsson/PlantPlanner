@@ -12,6 +12,14 @@ export const EPS = 1e-6;
 export const nearlyEqual = (a: number, b: number, eps: number = EPS): boolean => Math.abs(a - b) <= eps;
 export const nearlyZero = (a: number, eps: number = EPS): boolean => Math.abs(a) <= eps;
 
+/** Round a coordinate/length to 0.001 mm so trig/float noise (e.g. 2999.9999999) never reaches stored geometry. */
+export const roundMm = (v: number): number => {
+  const r = Math.round(v * 1000) / 1000;
+  return r === 0 ? 0 : r; // no -0
+};
+/** roundMm applied to both components. */
+export const roundVec = (p: { x: number; y: number }): Vec2 => ({ x: roundMm(p.x), y: roundMm(p.y) });
+
 export const degToRad = (deg: number): number => (deg * Math.PI) / 180;
 export const radToDeg = (rad: number): number => (rad * 180) / Math.PI;
 
