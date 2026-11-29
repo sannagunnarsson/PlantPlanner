@@ -1,13 +1,13 @@
 # Status
 
-## Milestone 1 – Foundation (in progress)
+## Milestone 1 – Foundation (DONE, QA-approved 2026-11-29)
 - [x] Scaffold (Vite/React/TS strict, Tailwind v4, Vitest, Playwright)
 - [x] Domain schema, project factory, command store with undo/redo
 - [x] Persistence: IndexedDB, versions, JSON IO, migrations
 - [x] Geometry kernel + tests
 - [x] App shell, design system, i18n (UI agent): menubar, toolbar, project/library/layers panels, property grid, issues/history/command-line tabs, status bar, resizable panels, project dialogs + autosave (2 s). Browser-checked at ~1000x600 only (pane limit).
   - Command line extension hook: `registerCommandHandler` in src/ui/commandLine.ts. Layer commands: src/ui/layerCommands.ts. 3D pane is a labelled note until milestone 4.
-- [ ] Integration, browser check, QA review
+- [x] Integration, browser check, QA review (2 rounds; 13 findings fixed and re-tested)
 - [x] Engineering (`src/engineering`): fuel LHV_ar (decision #8), storage autonomy, monthly energy balance, economics (NPV/LCOH/payback/sensitivity). All return `Calc<T>` (ok/errors) with `trace` + `limitations` i18n keys; `eng.*` keys in sv/en.
 - Engineering assumptions: monthly (not hourly) model; months with avg load < min output = on/off cycling at min output; distribution loss raises required boiler output (demand/(1-loss)); economics in real terms, payback ignores residual value; extraction flags never change volume (only deadVolumeM3).
 - Demo monthly profile in energy.ts is fictional (HDD-like), flagged via `usingDemoProfile`.
@@ -22,7 +22,15 @@
 - `isElementVisible`/`inActiveAlternative` live in `src/commands/visibility.ts` (used by select-all, explorer, viewport). Command labels: `labelKey`/`labelVars` on `Command` + `HistoryEntry` (small addition in src/store/projectStore.ts), translated in the History tab via `cmd.*` keys (`src/i18n/locales/commands.ts`). Built-in layer names translate via `layer.<id>` keys (`src/ui/layerNames.ts`).
 - E2E: e2e/m1-qa-fixes.spec.ts; unit: src/commands/visibility.test.ts.
 
+## Next: Milestone 2 – Precision 2D CAD
+Flip `implemented` flags in src/ui/tools.ts as tools land: wall/room drawing with exact/relative/polar input (geometry.parseCoordinateInput via registerCommandHandler), openings on walls, obstacles, measure/dimension, rotate/mirror/copy/offset/trim/extend/align, snap tuning (grid vs nearest priority while dragging).
+Also: demo Alternative B lacks fuel conveyor and flue route.
+
 ## Known issues
 - Component/room labels are hidden when estimated text width (0.6 x font px x chars) exceeds the footprint's screen width; this is an estimate, not measured text, and labels of overlapping elements (e.g. room name under a component) can still collide.
 - Locked-element notices for Delete reuse `canvas.locked`/`canvas.lockedSome` (wording generalised to "cannot be changed").
 - Visual checks done in the ~800x600 Browser pane only.
+
+- Labels: fit check is estimated; component labels can still overlap neighbours (boiler/conveyor in demo).
+- Drag snapping: nearest-edge snap can win over grid, giving odd coordinates (e.g. 5949/2852).
+- Pan via middle mouse/Space not covered by automated tests.
