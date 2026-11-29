@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Viewport2D } from '@/render2d/Viewport2D';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
@@ -13,6 +13,9 @@ import { Splitter } from '@/ui/Splitter';
 import { Dialogs } from '@/ui/Dialogs';
 import { initSession, setupAutosave } from './projectSession';
 import { useShortcuts } from './useShortcuts';
+
+/** 3D view is code-split so three.js stays out of the 2D bundle. */
+const Viewport3D = lazy(() => import('@/render3d/Viewport3D'));
 
 export function App() {
   const t = useT();
@@ -36,9 +39,14 @@ export function App() {
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => { document.title = `${dirty ? '* ' : ''}${projectName ? projectName + ' – ' : ''}PlantPlanner`; }, [projectName, dirty]);
 
-  const note = (
-    <div className="pp-note-pane" style={{ flex: viewMode === '3d' ? '0 0 60%' : '0 0 50%' }}>
-      <div className="pp-note">{t('shell.view3dNote')}</div>
+  const view3d = (
+    <div
+      className="pp-v3d-pane"
+      style={{ flex: '1 1 0', minWidth: 0, minHeight: 0, display: 'flex', background: 'var(--color-paper)', borderLeft: viewMode === 'split' ? '1px solid var(--color-rule)' : undefined }}
+    >
+      <Suspense fallback={<div style={{ margin: 'auto', color: 'var(--color-ink-3)' }}>{t('v3d.loading')}</div>}>
+        <Viewport3D />
+      </Suspense>
     </div>
   );
 
@@ -55,8 +63,8 @@ export function App() {
         )}
         <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-            <div className="pp-viewport" data-canvas><Viewport2D /></div>
-            {viewMode !== '2d' && note}
+            <div className="pp-viewport" data-canvas style={viewMode === '3d' ? { display: 'none' } : { flex: '1 1 0' }}><Viewport2D /></div>
+            {viewMode !== '2d' && view3d}
           </div>
           {panels.bottom && (
             <>

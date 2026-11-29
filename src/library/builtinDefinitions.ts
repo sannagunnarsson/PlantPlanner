@@ -187,7 +187,7 @@ function screwConveyor(): DefInput {
         diameterMm: 300,
       },
     ],
-    zones: [zone('service-side', 'Serviceyta', 'maintenance', v2(0, -400), 3000, 800, 1500)],
+    zones: [zone('service-side', 'Serviceyta', 'maintenance', v2(300, -400), 2400, 800, 1500)],
     parameters: {
       capacityM3PerH: demo(12, 'm³/h'),
       lengthMm: demo(3000, 'mm'),

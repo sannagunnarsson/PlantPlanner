@@ -1,0 +1,28 @@
+/* 3D pane. Tokens only (src/ui/tokens.css). */
+.pp-v3d { position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; background: var(--color-paper); overflow: hidden; }
+.pp-v3d canvas { display: block; touch-action: none; }
+.pp-v3d-pane { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; display: flex; background: var(--color-paper); }
+.pp-v3d-pane.is-split { border-left: 1px solid var(--color-rule); }
+.pp-v3d-loading { margin: auto; color: var(--color-ink-3); font-size: var(--text-sm); }
+
+.pp-v3d-bar {
+  position: absolute; left: 8px; top: 8px; right: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  width: max-content; max-width: calc(100% - 16px); padding: 2px; z-index: 2;
+  background: var(--color-paper); border: 1px solid var(--color-rule-strong); border-radius: var(--radius-sm);
+  font-size: var(--text-xs); color: var(--color-ink);
+}
+.pp-v3d-bar .pp-seg button { font-size: var(--text-xs); }
+.pp-v3d-sep { width: 1px; align-self: stretch; margin: 2px 2px; background: var(--color-rule); }
+.pp-v3d-num {
+  width: 64px; height: 22px; padding: 0 6px; text-align: right; font-variant-numeric: tabular-nums; font-size: var(--text-xs);
+  border: 1px solid var(--color-rule-strong); border-radius: var(--radius-sm); background: var(--color-paper); color: var(--color-ink);
+}
+.pp-v3d-range { width: 110px; accent-color: var(--color-accent); }
+
+.pp-v3d-msg {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  color: var(--color-ink-3); font-size: var(--text-sm);
+}
+.pp-v3d-help {
+  position: absolute; left: 8px; bottom: 6px; pointer-events: none; font-size: var(--text-xs); color: var(--color-ink-3);
+}

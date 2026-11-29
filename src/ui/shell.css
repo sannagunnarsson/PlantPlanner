@@ -127,3 +127,25 @@ button.pp-row.is-selected { background: var(--color-accent-soft); }
 .pp-tb-alt { display: flex; align-items: center; gap: 6px; }
 .pp-tb-alt-label { color: var(--color-ink-2); }
 .pp-tb-alt .pp-input { height: 24px; width: auto; max-width: 260px; border: 1px solid var(--color-rule); background: var(--color-paper); }
+
+/* Issue inspector (milestone 4) */
+.pp-insp { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pp-insp-head { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 3px 8px; border-bottom: 1px solid var(--color-rule); background: var(--color-chrome); }
+.pp-insp-group { display: inline-flex; gap: 2px; }
+.pp-insp-chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; border: 1px solid var(--color-rule); border-radius: var(--radius-sm); background: var(--color-paper); cursor: pointer; color: var(--color-ink); }
+.pp-insp-chip[aria-pressed='false'] { background: transparent; border-style: dashed; opacity: 0.55; }
+.pp-insp-n { font-variant-numeric: tabular-nums; min-width: 8px; text-align: right; }
+.pp-insp-check { display: inline-flex; align-items: center; gap: 4px; color: var(--color-ink-2); cursor: pointer; }
+.pp-insp-check input { margin: 0; }
+.pp-insp-scope { color: var(--color-ink-3); font-size: var(--text-xs); margin-left: auto; }
+.pp-insp-list { list-style: none; margin: 0; padding: 0; outline-offset: -2px; }
+.pp-insp-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto minmax(0, 28%); gap: 8px; align-items: start; padding: 3px 8px; border-bottom: 1px solid var(--color-draw-grid); cursor: default; }
+.pp-insp-row:hover { background: var(--color-chrome-2); }
+.pp-insp-row.is-focused { background: var(--color-accent-soft); box-shadow: inset 2px 0 0 var(--color-accent); }
+.pp-insp-sev { padding-top: 1px; display: inline-flex; }
+.pp-insp-msg { overflow-wrap: anywhere; line-height: 1.4; }
+.pp-insp-cat { color: var(--color-ink-3); font-size: var(--text-xs); white-space: nowrap; padding-top: 1px; }
+.pp-insp-els { display: flex; flex-wrap: wrap; gap: 2px 6px; justify-content: flex-end; }
+.pp-insp-el { border: 0; background: transparent; padding: 0; color: var(--color-accent); text-decoration: underline; text-decoration-color: var(--color-rule-strong); cursor: pointer; font: inherit; }
+.pp-insp-el:hover { text-decoration-color: var(--color-accent); }
+.pp-insp-note { font-size: var(--text-xs); }

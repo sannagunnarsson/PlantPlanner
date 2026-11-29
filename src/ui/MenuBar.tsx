@@ -170,7 +170,7 @@ function useMenus(): Menu[] {
     },
     {
       id: 'analyze', label: t('shell.menu.analyze'),
-      items: [planned(t('shell.analyze.check')), planned(t('shell.analyze.energy')), planned(t('shell.analyze.economy'))],
+      items: [{ label: t('shell.analyze.check'), disabled: !has, onSelect: () => { ui.setPanels({ bottom: true }); ui.setBottomTab('issues'); } }, planned(t('shell.analyze.energy')), planned(t('shell.analyze.economy'))],
     },
     {
       id: 'tools', label: t('shell.menu.tools'),
