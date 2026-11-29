@@ -30,6 +30,13 @@ const rows: [string, string, string][] = [
   ['insp.cat.collision', 'Kollision', 'Collision'],
   ['insp.cat.clearance', 'Frigång', 'Clearance'],
   ['insp.cat.access', 'Åtkomst', 'Access'],
+  ['insp.cat.clearance-unverified', 'Frigång (verifieras)', 'Clearance (verify)'],
+  ['insp.cat.door-blocked', 'Dörröppning', 'Door opening'],
+  ['insp.cat.door-swing', 'Dörrslag', 'Door swing'],
+  ['insp.cat.headroom', 'Takhöjd', 'Headroom'],
+  ['insp.cat.no-door', 'Dörr saknas', 'No door'],
+  ['insp.cat.outside-room', 'Utanför rum', 'Outside room'],
+  ['insp.cat.zone-blocked', 'Serviceyta', 'Service zone'],
 ];
 
 const bundle: LocaleBundle = { sv: {}, en: {} };
