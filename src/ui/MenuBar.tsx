@@ -1,0 +1,239 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Check } from 'lucide-react';
+import { useT } from '@/i18n';
+import { useUiStore } from '@/store/uiStore';
+import { useProjectStore } from '@/store/projectStore';
+import { deleteElements, setHidden, setLocked } from '@/commands/elements';
+import { useShellStore } from './shellStore';
+import { TOOLS, mod } from './tools';
+import { zoomBy, zoomExtents } from './commandLine';
+import { exportCurrent, pickAndImport, loadDemo, saveNow } from '@/app/projectSession';
+
+interface Item {
+  label: string;
+  shortcut?: string;
+  onSelect?: () => void;
+  disabled?: boolean;
+  checked?: boolean;
+  /** Not implemented yet: shown disabled with a "Planned" tooltip. */
+  planned?: boolean;
+}
+type Entry = Item | 'sep';
+interface Menu {
+  id: string;
+  label: string;
+  items: Entry[];
+}
+
+function useMenus(): Menu[] {
+  const t = useT();
+  const ui = useUiStore();
+  const proj = useProjectStore();
+  const shell = useShellStore.getState();
+  const has = !!proj.project;
+  const sel = ui.selection;
+  const toggle = (k: 'left' | 'right' | 'bottom') => ui.setPanels({ [k]: !ui.panels[k] });
+  const planned = (label: string): Item => ({ label, planned: true });
+
+  return [
+    {
+      id: 'file', label: t('shell.menu.file'),
+      items: [
+        { label: t('shell.file.new'), onSelect: () => shell.openDialog('new') },
+        { label: t('shell.file.open'), onSelect: () => shell.openDialog('open') },
+        'sep',
+        { label: t('shell.file.save'), shortcut: `${mod}S`, disabled: !has, onSelect: () => void saveNow() },
+        { label: t('shell.file.saveVersion'), disabled: !has, onSelect: () => shell.openDialog('saveVersion') },
+        { label: t('shell.file.versions'), disabled: !has, onSelect: () => shell.openDialog('versions') },
+        { label: t('shell.file.duplicate'), disabled: !has, onSelect: () => shell.openDialog('duplicate') },
+        'sep',
+        { label: t('shell.file.export'), disabled: !has, onSelect: exportCurrent },
+        { label: t('shell.file.import'), onSelect: () => pickAndImport() },
+        'sep',
+        { label: t('shell.file.demo'), onSelect: () => void loadDemo() },
+      ],
+    },
+    {
+      id: 'edit', label: t('shell.menu.edit'),
+      items: [
+        { label: t('shell.edit.undo'), shortcut: `${mod}Z`, disabled: !proj.undoStack.length, onSelect: proj.undo },
+        { label: t('shell.edit.redo'), shortcut: `${mod}Shift+Z`, disabled: !proj.redoStack.length, onSelect: proj.redo },
+        'sep',
+        {
+          label: t('shell.edit.delete'), shortcut: 'Del', disabled: !sel.length,
+          onSelect: () => { proj.execute(deleteElements(sel)); ui.select([]); },
+        },
+        {
+          label: t('shell.edit.selectAll'), disabled: !has,
+          onSelect: () => ui.select(Object.keys(proj.project?.elements ?? {})),
+        },
+        { label: t('shell.edit.deselect'), shortcut: 'Esc', disabled: !sel.length, onSelect: () => ui.select([]) },
+      ],
+    },
+    {
+      id: 'view', label: t('shell.menu.view'),
+      items: [
+        { label: t('shell.view.mode2d'), checked: ui.viewMode === '2d', onSelect: () => ui.setViewMode('2d') },
+        { label: t('shell.view.mode3d'), checked: ui.viewMode === '3d', onSelect: () => ui.setViewMode('3d') },
+        { label: t('shell.view.modeSplit'), checked: ui.viewMode === 'split', onSelect: () => ui.setViewMode('split') },
+        'sep',
+        { label: t('shell.view.leftPanel'), shortcut: `${mod}B`, checked: ui.panels.left, onSelect: () => toggle('left') },
+        { label: t('shell.view.rightPanel'), checked: ui.panels.right, onSelect: () => toggle('right') },
+        { label: t('shell.view.bottomPanel'), shortcut: `${mod}J`, checked: ui.panels.bottom, onSelect: () => toggle('bottom') },
+        'sep',
+        { label: t('shell.view.zoomIn'), onSelect: () => zoomBy(1.25) },
+        { label: t('shell.view.zoomOut'), onSelect: () => zoomBy(0.8) },
+        { label: t('shell.view.zoomExtents'), disabled: !has, onSelect: () => void zoomExtents() },
+        'sep',
+        { label: `${t('shell.view.language')}: ${t('shell.help.swedish')}`, checked: ui.language === 'sv', onSelect: () => ui.setLanguage('sv') },
+        { label: `${t('shell.view.language')}: ${t('shell.help.english')}`, checked: ui.language === 'en', onSelect: () => ui.setLanguage('en') },
+      ],
+    },
+    {
+      id: 'draw', label: t('shell.menu.draw'),
+      items: [
+        ...(['wall', 'room', 'opening', 'component', 'route', 'dimension'] as const).map((id): Item => {
+          const def = TOOLS.find((x) => x.id === id)!;
+          return { label: t(`shell.tool.${id}`), shortcut: def.key, checked: ui.tool === id, disabled: !has, onSelect: () => ui.setTool(id) };
+        }),
+      ],
+    },
+    {
+      id: 'modify', label: t('shell.menu.modify'),
+      items: [
+        { label: t('shell.modify.lock'), disabled: !sel.length, onSelect: () => proj.execute(setLocked(sel, true)) },
+        { label: t('shell.modify.unlock'), disabled: !sel.length, onSelect: () => proj.execute(setLocked(sel, false)) },
+        { label: t('shell.modify.hide'), disabled: !sel.length, onSelect: () => proj.execute(setHidden(sel, true)) },
+        { label: t('shell.modify.show'), disabled: !sel.length, onSelect: () => proj.execute(setHidden(sel, false)) },
+      ],
+    },
+    {
+      id: 'systems', label: t('shell.menu.systems'),
+      items: [
+        { label: t('shell.tool.route'), shortcut: 'P', disabled: !has, checked: ui.tool === 'route', onSelect: () => ui.setTool('route') },
+        planned(t('shell.systems.network')),
+      ],
+    },
+    {
+      id: 'analyze', label: t('shell.menu.analyze'),
+      items: [planned(t('shell.analyze.check')), planned(t('shell.analyze.energy')), planned(t('shell.analyze.economy'))],
+    },
+    {
+      id: 'tools', label: t('shell.menu.tools'),
+      items: [
+        { label: t('shell.tool.measure'), shortcut: 'M', disabled: !has, checked: ui.tool === 'measure', onSelect: () => ui.setTool('measure') },
+        'sep',
+        { label: t('shell.snap'), shortcut: 'F3', checked: ui.snap.enabled, onSelect: () => ui.setSnap({ enabled: !ui.snap.enabled }) },
+        { label: t('shell.grid'), checked: ui.snap.grid, onSelect: () => ui.setSnap({ grid: !ui.snap.grid }) },
+        { label: t('shell.ortho'), shortcut: 'F8', checked: ui.snap.ortho, onSelect: () => ui.setSnap({ ortho: !ui.snap.ortho }) },
+        'sep',
+        planned(t('shell.tools.export')),
+      ],
+    },
+    {
+      id: 'help', label: t('shell.menu.help'),
+      items: [
+        { label: t('shell.help.swedish'), checked: ui.language === 'sv', onSelect: () => ui.setLanguage('sv') },
+        { label: t('shell.help.english'), checked: ui.language === 'en', onSelect: () => ui.setLanguage('en') },
+        'sep',
+        planned(t('shell.help.shortcuts')),
+      ],
+    },
+  ];
+}
+
+export function MenuBar() {
+  const t = useT();
+  const menus = useMenus();
+  const [open, setOpen] = useState<number | null>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const focusItem = useRef<'first' | 'last' | null>(null);
+
+  useEffect(() => {
+    if (open === null) return;
+    const onDown = (e: MouseEvent) => {
+      if (!barRef.current?.contains(e.target as Node)) setOpen(null);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [open]);
+
+  useEffect(() => {
+    if (open === null) return;
+    const items = barRef.current?.querySelectorAll<HTMLButtonElement>('[data-menu-open="true"] [role^="menuitem"]:not(:disabled)');
+    if (!items?.length) return;
+    (focusItem.current === 'last' ? items[items.length - 1] : items[0])?.focus();
+    focusItem.current = null;
+  }, [open]);
+
+  const topButtons = () => Array.from(barRef.current?.querySelectorAll<HTMLButtonElement>('.pp-menu-top') ?? []);
+  const moveTop = (from: number, dir: number, openIt: boolean) => {
+    const n = menus.length;
+    const next = (from + dir + n) % n;
+    topButtons()[next]?.focus();
+    if (openIt) { focusItem.current = 'first'; setOpen(next); }
+  };
+
+  const onTopKey = (e: KeyboardEvent, i: number) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); moveTop(i, 1, open !== null); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); moveTop(i, -1, open !== null); }
+    else if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); focusItem.current = 'first'; setOpen(i); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); focusItem.current = 'last'; setOpen(i); }
+    else if (e.key === 'Escape') setOpen(null);
+  };
+
+  const onMenuKey = (e: KeyboardEvent, i: number) => {
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)'));
+    const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(idx + 1) % items.length]?.focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(idx - 1 + items.length) % items.length]?.focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); items[0]?.focus(); }
+    else if (e.key === 'End') { e.preventDefault(); items[items.length - 1]?.focus(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); moveTop(i, 1, true); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); moveTop(i, -1, true); }
+    else if (e.key === 'Escape' || e.key === 'Tab') {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); }
+      setOpen(null);
+      topButtons()[i]?.focus();
+    }
+  };
+
+  return (
+    <div ref={barRef} className="pp-menubar" role="menubar" aria-label={t('shell.menubar')}>
+      <span className="pp-menubar-title">{t('shell.app')}</span>
+      {menus.map((m, i) => (
+        <div key={m.id} style={{ position: 'relative' }} data-menu-open={open === i}>
+          <button
+            type="button" role="menuitem" className="pp-menu-top" aria-haspopup="menu" aria-expanded={open === i}
+            tabIndex={i === 0 || open === i ? 0 : -1}
+            onClick={() => setOpen(open === i ? null : i)}
+            onMouseEnter={() => open !== null && setOpen(i)}
+            onKeyDown={(e) => onTopKey(e, i)}
+          >
+            {m.label}
+          </button>
+          {open === i && (
+            <div className="pp-menu" role="menu" aria-label={m.label} onKeyDown={(e) => onMenuKey(e, i)}>
+              {m.items.map((it, k) =>
+                it === 'sep' ? (
+                  <div key={k} className="pp-menu-sep" role="separator" />
+                ) : (
+                  <button
+                    key={k} type="button" role={it.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'}
+                    aria-checked={it.checked} className="pp-menu-item"
+                    disabled={it.disabled || it.planned} title={it.planned ? t('shell.planned') : undefined}
+                    onClick={() => { setOpen(null); it.onSelect?.(); }}
+                  >
+                    {it.checked && <Check className="pp-check" size={12} />}
+                    <span>{it.label}</span>
+                    {it.planned ? <span className="pp-kbd">{t('shell.planned')}</span> : it.shortcut && <span className="pp-kbd">{it.shortcut}</span>}
+                  </button>
+                ),
+              )}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}

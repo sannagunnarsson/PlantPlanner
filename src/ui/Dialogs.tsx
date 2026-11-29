@@ -1,0 +1,159 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { X } from 'lucide-react';
+import { useT } from '@/i18n';
+import { useUiStore } from '@/store/uiStore';
+import { useProjectStore } from '@/store/projectStore';
+import { listVersions, type ProjectSummary } from '@/persistence/db';
+import { useShellStore } from './shellStore';
+import {
+  newProject, openProject, duplicateById, duplicateCurrent, deleteById, saveNamedVersion, restoreVersion, pickAndImport, loadDemo, listAll,
+} from '@/app/projectSession';
+
+function Dialog({ title, onClose, children, footer, closable = true }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; closable?: boolean }) {
+  const t = useT();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>('input,button:not([data-close])')?.focus();
+    return () => prev?.focus?.();
+  }, []);
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' && closable) { e.stopPropagation(); onClose(); }
+    if (e.key === 'Tab') {
+      const f = Array.from(ref.current?.querySelectorAll<HTMLElement>('input,button,select,[tabindex="0"]') ?? []).filter((x) => !(x as HTMLButtonElement).disabled);
+      if (!f.length) return;
+      const first = f[0]!, last = f[f.length - 1]!;
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  };
+  return (
+    <div className="pp-overlay" onKeyDown={onKey}>
+      <div ref={ref} className="pp-dialog" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="pp-dialog-head">
+          <span>{title}</span>
+          {closable && <button type="button" data-close className="pp-btn pp-icon-btn" aria-label={t('shell.close')} title={t('shell.close')} onClick={onClose}><X size={14} /></button>}
+        </div>
+        <div className="pp-dialog-body">{children}</div>
+        {footer && <div className="pp-dialog-foot">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function Dialogs() {
+  const dialog = useShellStore((s) => s.dialog);
+  const close = useShellStore((s) => s.closeDialog);
+  const hasProject = useProjectStore((s) => !!s.project);
+  if (dialog === 'start' || dialog === 'open') return <ProjectsDialog start={dialog === 'start'} closable={hasProject} onClose={close} />;
+  if (dialog === 'new') return <PromptDialog kind="new" onClose={close} />;
+  if (dialog === 'saveVersion') return <PromptDialog kind="saveVersion" onClose={close} />;
+  if (dialog === 'duplicate') return <PromptDialog kind="duplicate" onClose={close} />;
+  if (dialog === 'versions') return <VersionsDialog onClose={close} />;
+  return null;
+}
+
+function PromptDialog({ kind, onClose }: { kind: 'new' | 'saveVersion' | 'duplicate'; onClose: () => void }) {
+  const t = useT();
+  const project = useProjectStore((s) => s.project);
+  const [name, setName] = useState(() =>
+    kind === 'new' ? t('shell.dlg.newDefault') : kind === 'duplicate' ? t('shell.dlg.copySuffix', { name: project?.name ?? '' }) : t('shell.dlg.versionDefault', { n: new Date().toLocaleString() }));
+  const title = kind === 'new' ? t('shell.dlg.new') : kind === 'duplicate' ? t('shell.dlg.duplicate') : t('shell.dlg.saveVersion');
+  const label = kind === 'new' ? t('shell.dlg.newName') : kind === 'duplicate' ? t('shell.dlg.duplicateName') : t('shell.dlg.versionName');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    if (kind === 'new') void newProject(name);
+    else if (kind === 'duplicate') void duplicateCurrent(name);
+    else void saveNamedVersion(name.trim());
+  };
+  return (
+    <form onSubmit={submit}>
+      <Dialog title={title} onClose={onClose} footer={<>
+        <button type="button" className="pp-btn pp-bordered" onClick={onClose}>{t('shell.cancel')}</button>
+        <button type="submit" className="pp-btn pp-primary" disabled={!name.trim()}>{kind === 'new' ? t('shell.dlg.create') : t('shell.ok')}</button>
+      </>}>
+        <label><span className="pp-label-t">{label}</span>
+          <input className="pp-field" value={name} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.currentTarget.select()} />
+        </label>
+      </Dialog>
+    </form>
+  );
+}
+
+function ProjectsDialog({ start, closable, onClose }: { start: boolean; closable: boolean; onClose: () => void }) {
+  const t = useT();
+  const lang = useUiStore((s) => s.language);
+  const [list, setList] = useState<ProjectSummary[]>([]);
+  const [name, setName] = useState(t('shell.dlg.newDefault'));
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = () => void listAll().then(setList).catch(() => setList([]));
+  useEffect(refresh, []);
+  const fmt = (iso: string) => (iso ? new Date(iso).toLocaleString(lang === 'sv' ? 'sv-SE' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '');
+
+  return (
+    <Dialog title={start ? t('shell.dlg.start') : t('shell.dlg.open')} onClose={onClose} closable={closable}
+      footer={<>
+        <button type="button" className="pp-btn pp-bordered" onClick={() => { setError(null); pickAndImport(setError); }}>{t('shell.dlg.import')}</button>
+        <button type="button" className="pp-btn pp-bordered" title={t('shell.dlg.demoHint')} onClick={() => void loadDemo()}>{t('shell.dlg.demo')}</button>
+      </>}>
+      <form onSubmit={(e) => { e.preventDefault(); void newProject(name); }} style={{ display: 'flex', gap: 6, alignItems: 'flex-end' }}>
+        <label style={{ flex: 1 }}><span className="pp-label-t">{t('shell.dlg.newName')}</span>
+          <input className="pp-field" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <button type="submit" className="pp-btn pp-primary" style={{ height: 28 }}>{t('shell.dlg.create')}</button>
+      </form>
+      {error && <div className="pp-error" role="alert">{error}</div>}
+      <div>
+        <span className="pp-label-t">{t('shell.dlg.projects')}</span>
+        {list.length === 0 ? <div className="pp-muted">{t('shell.dlg.noProjects')}</div> : (
+          <div className="pp-list">
+            {list.map((p) => (
+              <div key={p.id} className="pp-list-row">
+                {confirmId === p.id ? (
+                  <>
+                    <span className="pp-grow pp-error" style={{ whiteSpace: 'normal' }}>{t('shell.dlg.confirmDelete', { name: p.name })}</span>
+                    <button type="button" className="pp-btn pp-bordered pp-danger" onClick={() => { setConfirmId(null); void deleteById(p.id).then(refresh); }}>{t('shell.dlg.deleteBtn')}</button>
+                    <button type="button" className="pp-btn pp-bordered" onClick={() => setConfirmId(null)}>{t('shell.cancel')}</button>
+                  </>
+                ) : (
+                  <>
+                    <span className="pp-grow"><span>{p.name}</span>{p.isDemo && <span className="pp-tag" style={{ marginLeft: 6 }}>{t('shell.dlg.demoTag')}</span>}<span className="pp-muted" style={{ marginLeft: 8 }}>{fmt(p.updatedAt)}</span></span>
+                    <button type="button" className="pp-btn pp-bordered" onClick={() => void openProject(p.id)}>{t('shell.dlg.openBtn')}</button>
+                    <button type="button" className="pp-btn pp-bordered" onClick={() => void duplicateById(p.id)}>{t('shell.dlg.duplicateBtn')}</button>
+                    <button type="button" className="pp-btn pp-bordered" onClick={() => setConfirmId(p.id)}>{t('shell.dlg.deleteBtn')}</button>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+function VersionsDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const lang = useUiStore((s) => s.language);
+  const project = useProjectStore((s) => s.project);
+  const [list, setList] = useState<Awaited<ReturnType<typeof listVersions>> | null>(null);
+  useEffect(() => { if (project) void listVersions(project.id).then(setList).catch(() => setList([])); }, [project?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Dialog title={t('shell.dlg.versions')} onClose={onClose} footer={<button type="button" className="pp-btn pp-bordered" onClick={onClose}>{t('shell.close')}</button>}>
+      <div className="pp-muted">{t('shell.dlg.restoreWarn')}</div>
+      {list && list.length === 0 && <div className="pp-muted">{t('shell.dlg.noVersions')}</div>}
+      {list && list.length > 0 && (
+        <div className="pp-list">
+          {list.map((v) => (
+            <div key={v.id} className="pp-list-row">
+              <span className="pp-grow"><span>{v.name}</span><span className="pp-muted" style={{ marginLeft: 8 }}>{new Date(v.savedAt).toLocaleString(lang === 'sv' ? 'sv-SE' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' })}</span></span>
+              <button type="button" className="pp-btn pp-bordered" onClick={() => void restoreVersion(v.id, v.name)}>{t('shell.dlg.restore')}</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </Dialog>
+  );
+}
