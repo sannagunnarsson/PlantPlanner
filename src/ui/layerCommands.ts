@@ -6,6 +6,7 @@ import { isEditable } from '@/commands/elements';
 export function setLayerVisible(layerId: Id, visible: boolean): Command {
   return {
     label: visible ? 'Show layer' : 'Hide layer',
+    labelKey: visible ? 'cmd.layer.show' : 'cmd.layer.hide',
     apply: (d) => {
       const l = d.layers.find((x) => x.id === layerId);
       if (l) l.visible = visible;
@@ -16,6 +17,7 @@ export function setLayerVisible(layerId: Id, visible: boolean): Command {
 export function setLayerLocked(layerId: Id, locked: boolean): Command {
   return {
     label: locked ? 'Lock layer' : 'Unlock layer',
+    labelKey: locked ? 'cmd.layer.lock' : 'cmd.layer.unlock',
     apply: (d) => {
       const l = d.layers.find((x) => x.id === layerId);
       if (l) l.locked = locked;
@@ -27,6 +29,7 @@ export function setLayerLocked(layerId: Id, locked: boolean): Command {
 export function patchElements(ids: Id[], patch: Partial<Element>, label = 'Edit properties'): Command {
   return {
     label,
+    labelKey: label === 'Edit properties' ? 'cmd.editProps' : undefined,
     apply: (d) => {
       for (const id of ids) {
         const el = d.elements[id];

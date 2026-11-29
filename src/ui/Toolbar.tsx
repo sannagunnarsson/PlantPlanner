@@ -26,12 +26,12 @@ export function Toolbar() {
 
   return (
     <div className="pp-toolbar" role="toolbar" aria-label={t('shell.toolbar')}>
-      {TOOLS.map(({ id, key, icon: Icon }) => {
+      {TOOLS.map(({ id, key, icon: Icon, implemented }) => {
         const label = `${t(`shell.tool.${id}`)} (${key})`;
         return (
           <button
-            key={id} type="button" className={`pp-btn pp-icon-btn${tool === id ? ' is-active' : ''}`}
-            title={label} aria-label={label} aria-pressed={tool === id} disabled={!hasProject}
+            key={id} type="button" className={`pp-btn pp-icon-btn${tool === id ? ' is-active' : ''}`} data-testid={`tool-${id}`}
+            title={implemented ? label : `${label} – ${t('shell.plannedM2')}`} aria-label={label} aria-pressed={tool === id} disabled={!hasProject || !implemented}
             onClick={() => setTool(id)}
           >
             <Icon size={15} strokeWidth={1.75} />

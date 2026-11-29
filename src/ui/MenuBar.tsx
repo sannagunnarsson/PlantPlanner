@@ -3,9 +3,12 @@ import { Check } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
-import { deleteElements, setHidden, setLocked } from '@/commands/elements';
+import { setHidden, setLocked } from '@/commands/elements';
+import { deleteSelection } from './selectionActions';
 import { useShellStore } from './shellStore';
 import { TOOLS, mod } from './tools';
+import { visibleElements } from '@/commands/visibility';
+import type { ToolId } from '@/store/uiStore';
 import { zoomBy, zoomExtents } from './commandLine';
 import { exportCurrent, pickAndImport, loadDemo, saveNow } from '@/app/projectSession';
 
@@ -17,6 +20,7 @@ interface Item {
   checked?: boolean;
   /** Not implemented yet: shown disabled with a "Planned" tooltip. */
   planned?: boolean;
+  plannedTitle?: string;
 }
 type Entry = Item | 'sep';
 interface Menu {
@@ -34,6 +38,10 @@ function useMenus(): Menu[] {
   const sel = ui.selection;
   const toggle = (k: 'left' | 'right' | 'bottom') => ui.setPanels({ [k]: !ui.panels[k] });
   const planned = (label: string): Item => ({ label, planned: true });
+  const toolItem = (id: ToolId, def: (typeof TOOLS)[number], shortcut = def.key): Item => ({
+    label: t(`shell.tool.${id}`), shortcut, checked: ui.tool === id, disabled: !has,
+    planned: !def.implemented, plannedTitle: t('shell.plannedM2'), onSelect: () => ui.setTool(id),
+  });
 
   return [
     {
@@ -61,11 +69,11 @@ function useMenus(): Menu[] {
         'sep',
         {
           label: t('shell.edit.delete'), shortcut: 'Del', disabled: !sel.length,
-          onSelect: () => { proj.execute(deleteElements(sel)); ui.select([]); },
+          onSelect: () => deleteSelection(),
         },
         {
           label: t('shell.edit.selectAll'), disabled: !has,
-          onSelect: () => ui.select(Object.keys(proj.project?.elements ?? {})),
+          onSelect: () => ui.select(proj.project ? visibleElements(proj.project).map((e) => e.id) : []),
         },
         { label: t('shell.edit.deselect'), shortcut: 'Esc', disabled: !sel.length, onSelect: () => ui.select([]) },
       ],
@@ -94,7 +102,7 @@ function useMenus(): Menu[] {
       items: [
         ...(['wall', 'room', 'opening', 'component', 'route', 'dimension'] as const).map((id): Item => {
           const def = TOOLS.find((x) => x.id === id)!;
-          return { label: t(`shell.tool.${id}`), shortcut: def.key, checked: ui.tool === id, disabled: !has, onSelect: () => ui.setTool(id) };
+          return toolItem(id, def);
         }),
       ],
     },
@@ -110,7 +118,7 @@ function useMenus(): Menu[] {
     {
       id: 'systems', label: t('shell.menu.systems'),
       items: [
-        { label: t('shell.tool.route'), shortcut: 'P', disabled: !has, checked: ui.tool === 'route', onSelect: () => ui.setTool('route') },
+        toolItem('route', TOOLS.find((x) => x.id === 'route')!),
         planned(t('shell.systems.network')),
       ],
     },
@@ -121,7 +129,7 @@ function useMenus(): Menu[] {
     {
       id: 'tools', label: t('shell.menu.tools'),
       items: [
-        { label: t('shell.tool.measure'), shortcut: 'M', disabled: !has, checked: ui.tool === 'measure', onSelect: () => ui.setTool('measure') },
+        toolItem('measure', TOOLS.find((x) => x.id === 'measure')!),
         'sep',
         { label: t('shell.snap'), shortcut: 'F3', checked: ui.snap.enabled, onSelect: () => ui.setSnap({ enabled: !ui.snap.enabled }) },
         { label: t('shell.grid'), checked: ui.snap.grid, onSelect: () => ui.setSnap({ grid: !ui.snap.grid }) },
@@ -221,7 +229,7 @@ export function MenuBar() {
                   <button
                     key={k} type="button" role={it.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'}
                     aria-checked={it.checked} className="pp-menu-item"
-                    disabled={it.disabled || it.planned} title={it.planned ? t('shell.planned') : undefined}
+                    disabled={it.disabled || it.planned} title={it.planned ? (it.plannedTitle ?? t('shell.planned')) : undefined}
                     onClick={() => { setOpen(null); it.onSelect?.(); }}
                   >
                     {it.checked && <Check className="pp-check" size={12} />}

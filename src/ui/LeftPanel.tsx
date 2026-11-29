@@ -1,12 +1,16 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, LockOpen } from 'lucide-react';
-import { useT } from '@/i18n';
+import { useT, translate } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
 import { setHidden, setLocked } from '@/commands/elements';
 import type { Element, ElementType } from '@/domain/schema';
 import { useShellStore, type LeftTab } from './shellStore';
 import { setLayerLocked, setLayerVisible } from './layerCommands';
+import { layerName } from './layerNames';
+import { inActiveAlternative } from '@/commands/visibility';
+import { plannedToolText } from './tools';
+import { useShellStore as useShell } from './shellStore';
 
 const TYPE_ORDER: ElementType[] = ['room', 'wall', 'opening', 'obstacle', 'component', 'route', 'dimension', 'reference-image'];
 
@@ -41,6 +45,7 @@ function ProjectTree() {
   const execute = useProjectStore((s) => s.execute);
   const selection = useUiStore((s) => s.selection);
   const select = useUiStore((s) => s.select);
+  const lang = useUiStore((s) => s.language);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   const grouped = useMemo(() => {
@@ -53,8 +58,12 @@ function ProjectTree() {
       arr.push(el);
       lv.set(el.type, arr);
     }
+    // Stable order (by name) so undo/redo never reshuffles rows.
+    const lang = useUiStore.getState().language;
+    const label = (e: Element) => elementLabel(e, (k) => translate(lang, k));
+    for (const lv of map.values()) for (const arr of lv.values()) arr.sort((a, b) => label(a).localeCompare(label(b), lang) || a.id.localeCompare(b.id));
     return map;
-  }, [project]);
+  }, [project, lang]);
 
   if (!project) return <div className="pp-empty">{t('shell.noProject')}</div>;
   const toggle = (k: string) => setCollapsed((s) => { const n = new Set(s); if (!n.delete(k)) n.add(k); return n; });
@@ -90,12 +99,14 @@ function ProjectTree() {
                   {!collapsed.has(tk) && els.map((el) => {
                     const layer = project.layers.find((l) => l.id === el.layerId);
                     const lockedVia = el.locked || !!layer?.locked;
+                    const inAlt = inActiveAlternative(project, el);
                     return (
                       <div
-                        key={el.id} role="treeitem" aria-selected={sel.has(el.id)} tabIndex={0}
-                        className={`pp-row${sel.has(el.id) ? ' is-selected' : ''}`} style={{ paddingLeft: 40, opacity: el.hidden ? 0.55 : 1 }}
-                        onClick={(e) => select([el.id], e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'add' : 'replace')}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select([el.id]); } }}
+                        key={el.id} role="treeitem" aria-selected={sel.has(el.id)} aria-disabled={!inAlt || undefined} tabIndex={0}
+                        data-testid={`tree-el-${el.id}`} title={inAlt ? undefined : t('shell.tree.otherAlt')}
+                        className={`pp-row${sel.has(el.id) ? ' is-selected' : ''}`} style={{ paddingLeft: 40, opacity: !inAlt ? 0.4 : el.hidden ? 0.55 : 1 }}
+                        onClick={(e) => { if (inAlt) select([el.id], e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'add' : 'replace'); }}
+                        onKeyDown={(e) => { if (inAlt && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select([el.id]); } }}
                       >
                         <span className="pp-label">{elementLabel(el, t)}</span>
                         <span className="pp-actions">
@@ -131,11 +142,8 @@ function ProjectTree() {
 
 function Library() {
   const t = useT();
+  const notify = (text: string) => useShell.getState().notify(text);
   const project = useProjectStore((s) => s.project);
-  const placing = useUiStore((s) => s.placingDefinitionId);
-  const tool = useUiStore((s) => s.tool);
-  const setPlacing = useUiStore((s) => s.setPlacingDefinition);
-  const setTool = useUiStore((s) => s.setTool);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   const groups = useMemo(() => {
@@ -160,13 +168,12 @@ function Library() {
             <span className="pp-label">{t(`shell.cat.${cat}`)}</span><span className="pp-count">{defs.length}</span>
           </div>
           {!collapsed.has(cat) && defs.map((d) => {
-            const active = placing === d.id && tool === 'component';
             return (
               <button
-                key={d.id} type="button" aria-pressed={active} title={t('shell.lib.place', { name: d.name })}
-                className={`pp-row${active ? ' is-selected' : ''}`}
+                key={d.id} type="button" title={`${d.name} – ${t('shell.plannedM2')}`}
+                className="pp-row" data-testid={`lib-${d.id}`}
                 style={{ width: '100%', border: 0, background: undefined, paddingLeft: 24, textAlign: 'left', cursor: 'pointer' }}
-                onClick={() => { setPlacing(d.id); setTool('component'); }}
+                onClick={() => notify(plannedToolText('component'))}
               >
                 <span className="pp-label">{d.name}</span>
                 <span className="pp-count">{d.widthMm}×{d.depthMm}</span>
@@ -189,20 +196,20 @@ function Layers() {
       {project.layers.map((l) => (
         <div key={l.id} className="pp-row" style={{ paddingLeft: 4, opacity: l.visible ? 1 : 0.55 }}>
           <span className="pp-swatch" style={{ background: l.color }} />
-          <span className="pp-label">{l.name}</span>
+          <span className="pp-label">{layerName(l, t)}</span>
           <span className="pp-actions">
             <button
               type="button" className={`pp-btn pp-sm-btn${l.visible ? ' is-on' : ''}`} aria-pressed={!l.visible}
-              title={l.visible ? t('shell.layers.hideLayer', { name: l.name }) : t('shell.layers.showLayer', { name: l.name })}
-              aria-label={l.visible ? t('shell.layers.hideLayer', { name: l.name }) : t('shell.layers.showLayer', { name: l.name })}
+              title={l.visible ? t('shell.layers.hideLayer', { name: layerName(l, t) }) : t('shell.layers.showLayer', { name: layerName(l, t) })}
+              aria-label={l.visible ? t('shell.layers.hideLayer', { name: layerName(l, t) }) : t('shell.layers.showLayer', { name: layerName(l, t) })}
               onClick={() => execute(setLayerVisible(l.id, !l.visible))}
             >
               {l.visible ? <Eye size={12} /> : <EyeOff size={12} />}
             </button>
             <button
               type="button" className={`pp-btn pp-sm-btn${l.locked ? ' is-on' : ''}`} aria-pressed={l.locked}
-              title={l.locked ? t('shell.layers.unlockLayer', { name: l.name }) : t('shell.layers.lockLayer', { name: l.name })}
-              aria-label={l.locked ? t('shell.layers.unlockLayer', { name: l.name }) : t('shell.layers.lockLayer', { name: l.name })}
+              title={l.locked ? t('shell.layers.unlockLayer', { name: layerName(l, t) }) : t('shell.layers.lockLayer', { name: layerName(l, t) })}
+              aria-label={l.locked ? t('shell.layers.unlockLayer', { name: layerName(l, t) }) : t('shell.layers.lockLayer', { name: layerName(l, t) })}
               onClick={() => execute(setLayerLocked(l.id, !l.locked))}
             >
               {l.locked ? <Lock size={12} /> : <LockOpen size={12} />}

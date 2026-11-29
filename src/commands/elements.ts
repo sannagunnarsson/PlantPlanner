@@ -20,6 +20,9 @@ export function isEditable(project: Project, el: Element): boolean {
 export function addElements(elements: Element[], label?: string): Command {
   return {
     label: label ?? (elements.length === 1 ? `Add ${elements[0]!.type}` : `Add ${elements.length} objects`),
+    ...(label ? {} : elements.length === 1
+      ? { labelKey: `cmd.add.${elements[0]!.type}` }
+      : { labelKey: 'cmd.add.many', labelVars: { n: elements.length } }),
     apply: (d) => {
       for (const el of elements) d.elements[el.id] = el;
     },
@@ -29,6 +32,8 @@ export function addElements(elements: Element[], label?: string): Command {
 export function deleteElements(ids: Id[]): Command {
   return {
     label: `Delete ${ids.length} object${ids.length === 1 ? '' : 's'}`,
+    labelKey: ids.length === 1 ? 'cmd.delete.one' : 'cmd.delete.many',
+    labelVars: { n: ids.length },
     apply: (d) => {
       const removed = new Set<Id>();
       for (const id of ids) {
@@ -50,6 +55,7 @@ export function deleteElements(ids: Id[]): Command {
 export function updateElement(id: Id, patch: Partial<Element>, label = 'Edit properties'): Command {
   return {
     label,
+    labelKey: label === 'Edit properties' ? 'cmd.editProps' : undefined,
     apply: (d) => {
       const el = d.elements[id];
       if (!el) return;
@@ -69,6 +75,8 @@ export function moveElements(ids: Id[], delta: Vec2): Command {
   };
   return {
     label: `Move ${ids.length} object${ids.length === 1 ? '' : 's'}`,
+    labelKey: ids.length === 1 ? 'cmd.move.one' : 'cmd.move.many',
+    labelVars: { n: ids.length },
     apply: (d) => {
       for (const id of ids) {
         const el = d.elements[id];
@@ -104,6 +112,7 @@ export function moveElements(ids: Id[], delta: Vec2): Command {
 export function setLocked(ids: Id[], locked: boolean): Command {
   return {
     label: locked ? 'Lock' : 'Unlock',
+    labelKey: locked ? 'cmd.lock' : 'cmd.unlock',
     apply: (d) => {
       for (const id of ids) {
         const el = d.elements[id];
@@ -116,6 +125,7 @@ export function setLocked(ids: Id[], locked: boolean): Command {
 export function setHidden(ids: Id[], hidden: boolean): Command {
   return {
     label: hidden ? 'Hide' : 'Show',
+    labelKey: hidden ? 'cmd.hide' : 'cmd.show',
     apply: (d) => {
       for (const id of ids) {
         const el = d.elements[id];
@@ -126,5 +136,5 @@ export function setHidden(ids: Id[], hidden: boolean): Command {
 }
 
 export function renameProject(name: string): Command {
-  return { label: 'Rename project', apply: (d) => void (d.name = name) };
+  return { label: 'Rename project', labelKey: 'cmd.renameProject', apply: (d) => void (d.name = name) };
 }

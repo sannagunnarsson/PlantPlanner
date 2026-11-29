@@ -8,7 +8,7 @@ import type {
   Asset, ComponentDefinition, ComponentElement, DimensionElement, ObstacleElement, OpeningElement, ReferenceImageElement,
   RoomElement, RouteElement, WallElement, Vec2,
 } from '@/domain/schema';
-import { area, centroid, componentTransform, normalizeAngleDeg, openingWorld, portWorld, zoneWorldPolygon, perp, scale as vscale, add } from '@/geometry';
+import { area, boundingBox, centroid, componentFootprint, componentTransform, normalizeAngleDeg, openingWorld, portWorld, zoneWorldPolygon, perp, scale as vscale, add } from '@/geometry';
 import { formatNumber, t } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
 import { CATEGORY_COLOR, NETWORK_COLOR, pathOf, phaseStyle, pts } from './drawStyle';
@@ -53,6 +53,17 @@ export function Label({ at, text, size = 11, color = 'var(--color-ink)', rotateD
   );
 }
 
+/**
+ * Label that disappears when its estimated rendered width (0.6 x font px per char) exceeds the
+ * element's on-screen footprint width. Subscribes to the zoom only as a boolean, so it re-renders
+ * when the label starts/stops fitting, not on every zoom step.
+ */
+export function FitLabel({ footprintMm, ...props }: Parameters<typeof Label>[0] & { footprintMm: number }) {
+  const estPx = props.text.length * 0.6 * (props.size ?? 11);
+  const fits = useUiStore((s) => estPx <= footprintMm * s.camera.scale);
+  return fits ? <Label {...props} /> : null;
+}
+
 export function useLang() {
   return useUiStore((s) => s.language);
 }
@@ -72,6 +83,8 @@ export const RoomView = memo(function RoomView({ el }: { el: RoomElement }) {
   const culvert = el.roomKind === 'culvert';
   const c = centroid(el.outline);
   const m2 = area(el.outline) / 1e6;
+  const bb = boundingBox(el.outline);
+  const wMm = bb.maxX - bb.minX;
   const d = pathOf([el.outline]);
   return (
     <g>
@@ -85,10 +98,10 @@ export const RoomView = memo(function RoomView({ el }: { el: RoomElement }) {
         strokeDasharray={culvert ? '6 4' : ps.dash}
         vectorEffect={NS}
       />
-      <Label at={c} text={el.name} dy={-7} weight={500} color="var(--color-ink-2)" />
-      <Label at={c} text={`${formatNumber(lang, m2, 1)} m²`} dy={7} size={10} color="var(--color-ink-3)" />
+      <FitLabel footprintMm={wMm} at={c} text={el.name} dy={-7} weight={500} color="var(--color-ink-2)" />
+      <FitLabel footprintMm={wMm} at={c} text={`${formatNumber(lang, m2, 1)} m²`} dy={7} size={10} color="var(--color-ink-3)" />
       {culvert && (
-        <Label at={c} text={t('canvas.elevation', { z: formatNumber(lang, el.floorElevationMm / 1000, 2) })} dy={20} size={10} color="var(--color-ink-3)" />
+        <FitLabel footprintMm={wMm} at={c} text={t('canvas.elevation', { z: formatNumber(lang, el.floorElevationMm / 1000, 2) })} dy={20} size={10} color="var(--color-ink-3)" />
       )}
     </g>
   );
@@ -196,6 +209,8 @@ export const ComponentView = memo(function ComponentView({ el, def }: { el: Comp
   const circle = def?.shape === 'cylinder';
   const r = Math.min(sz.widthMm, sz.depthMm) / 2;
   const label = el.name || def?.name || t('canvas.missingDef');
+  const fb = boundingBox(componentFootprint(el, sz));
+  const fpW = fb.maxX - fb.minX; // label sits at the footprint centre, so it must fit inside the footprint width
   return (
     <g>
       {def?.zones.map((z) => (
@@ -229,7 +244,7 @@ export const ComponentView = memo(function ComponentView({ el, def }: { el: Comp
           </ScreenFrame>
         );
       })}
-      <Label at={el.position} text={label} weight={500} />
+      <FitLabel footprintMm={fpW} at={el.position} text={label} weight={500} />
     </g>
   );
 });

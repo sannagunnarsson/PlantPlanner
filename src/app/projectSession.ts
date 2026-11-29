@@ -122,8 +122,10 @@ export function exportCurrent(): void {
   if (p) exportProjectFile(p);
 }
 
-/** Import a project JSON text. Returns an error message or null. */
-export async function importText(text: string): Promise<string | null> {
+export interface ImportError { message: string; detail: string }
+
+/** Import a project JSON text. Returns a translated error (plus technical detail) or null. */
+export async function importText(text: string): Promise<ImportError | null> {
   try {
     let p = deserializeProject(text);
     const existing = await listProjects();
@@ -132,12 +134,12 @@ export async function importText(text: string): Promise<string | null> {
     notify(t('shell.notice.imported', { name: p.name }));
     return null;
   } catch (e) {
-    return t('shell.notice.importError', { msg: msg(e) });
+    return { message: t('shell.notice.importError'), detail: msg(e) };
   }
 }
 
 /** Open a file picker and import the chosen JSON. `onError` receives the message (defaults to a notice). */
-export function pickAndImport(onError?: (m: string) => void): void {
+export function pickAndImport(onError?: (e: ImportError) => void): void {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.json,application/json';
@@ -145,7 +147,7 @@ export function pickAndImport(onError?: (m: string) => void): void {
     const file = input.files?.[0];
     if (!file) return;
     const err = await importText(await file.text());
-    if (err) (onError ?? ((m) => notify(m, 'error')))(err);
+    if (err) (onError ?? ((e) => notify(`${e.message} (${e.detail})`, 'error')))(err);
   };
   input.click();
 }

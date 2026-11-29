@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useT, translate } from '@/i18n';
 import { useUiStore, type BottomTab } from '@/store/uiStore';
-import { useProjectStore } from '@/store/projectStore';
+import { useProjectStore, type HistoryEntry } from '@/store/projectStore';
 import { useShellStore } from './shellStore';
 import { runCommand } from './commandLine';
 
@@ -28,18 +28,23 @@ export function BottomPanel() {
 function History() {
   const t = useT();
   const undoStack = useProjectStore((s) => s.undoStack);
+  const redoStack = useProjectStore((s) => s.redoStack);
   const lang = useUiStore((s) => s.language);
-  if (!undoStack.length) return <div className="pp-scroll"><div className="pp-empty">{t('shell.history.empty')}</div></div>;
+  if (!undoStack.length && !redoStack.length) return <div className="pp-scroll"><div className="pp-empty">{t('shell.history.empty')}</div></div>;
   const fmt = new Intl.DateTimeFormat(lang === 'sv' ? 'sv-SE' : 'en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const entryLabel = (h: HistoryEntry) => (h.labelKey ? translate(lang, h.labelKey, h.labelVars) : h.label);
+  const row = (h: HistoryEntry, n: number, style: CSSProperties, testid: string) => (
+    <div key={`${testid}-${n}`} className="pp-row" data-testid={testid} style={{ paddingLeft: 8, ...style }}>
+      <span className="pp-count" style={{ width: 28, textAlign: 'right', paddingLeft: 0, paddingRight: 8 }}>{n}</span>
+      <span className="pp-label">{entryLabel(h)}</span>
+      <span className="pp-count">{fmt.format(new Date(h.at))}</span>
+    </div>
+  );
   return (
     <div className="pp-scroll" style={{ background: 'var(--color-paper)' }}>
-      {[...undoStack].reverse().map((h, i) => (
-        <div key={undoStack.length - i} className="pp-row" style={{ paddingLeft: 8, opacity: i === 0 ? 1 : 0.8, fontWeight: i === 0 ? 500 : 400 }}>
-          <span className="pp-count" style={{ width: 28, textAlign: 'right', paddingLeft: 0, paddingRight: 8 }}>{undoStack.length - i}</span>
-          <span className="pp-label">{h.label}</span>
-          <span className="pp-count">{fmt.format(new Date(h.at))}</span>
-        </div>
-      ))}
+      {/* Undone steps (redo-able) sit above the current state, greyed out; farthest future first. */}
+      {redoStack.map((h, i) => row(h, undoStack.length + redoStack.length - i, { opacity: 0.45, fontStyle: 'italic' }, 'history-redo'))}
+      {[...undoStack].reverse().map((h, i) => row(h, undoStack.length - i, { opacity: i === 0 ? 1 : 0.8, fontWeight: i === 0 ? 500 : 400 }, 'history-done'))}
     </div>
   );
 }

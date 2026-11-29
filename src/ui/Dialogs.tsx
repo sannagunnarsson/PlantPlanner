@@ -6,7 +6,7 @@ import { useProjectStore } from '@/store/projectStore';
 import { listVersions, type ProjectSummary } from '@/persistence/db';
 import { useShellStore } from './shellStore';
 import {
-  newProject, openProject, duplicateById, duplicateCurrent, deleteById, saveNamedVersion, restoreVersion, pickAndImport, loadDemo, listAll,
+  newProject, openProject, duplicateById, duplicateCurrent, deleteById, saveNamedVersion, restoreVersion, pickAndImport, loadDemo, listAll, type ImportError,
 } from '@/app/projectSession';
 
 function Dialog({ title, onClose, children, footer, closable = true }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; closable?: boolean }) {
@@ -56,8 +56,9 @@ export function Dialogs() {
 function PromptDialog({ kind, onClose }: { kind: 'new' | 'saveVersion' | 'duplicate'; onClose: () => void }) {
   const t = useT();
   const project = useProjectStore((s) => s.project);
+  const lang = useUiStore((s) => s.language);
   const [name, setName] = useState(() =>
-    kind === 'new' ? t('shell.dlg.newDefault') : kind === 'duplicate' ? t('shell.dlg.copySuffix', { name: project?.name ?? '' }) : t('shell.dlg.versionDefault', { n: new Date().toLocaleString() }));
+    kind === 'new' ? t('shell.dlg.newDefault') : kind === 'duplicate' ? t('shell.dlg.copySuffix', { name: project?.name ?? '' }) : t('shell.dlg.versionDefault', { n: new Date().toLocaleString(lang === 'sv' ? 'sv-SE' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' }) }));
   const title = kind === 'new' ? t('shell.dlg.new') : kind === 'duplicate' ? t('shell.dlg.duplicate') : t('shell.dlg.saveVersion');
   const label = kind === 'new' ? t('shell.dlg.newName') : kind === 'duplicate' ? t('shell.dlg.duplicateName') : t('shell.dlg.versionName');
   const submit = (e: FormEvent) => {
@@ -87,7 +88,7 @@ function ProjectsDialog({ start, closable, onClose }: { start: boolean; closable
   const [list, setList] = useState<ProjectSummary[]>([]);
   const [name, setName] = useState(t('shell.dlg.newDefault'));
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ImportError | null>(null);
   const refresh = () => void listAll().then(setList).catch(() => setList([]));
   useEffect(refresh, []);
   const fmt = (iso: string) => (iso ? new Date(iso).toLocaleString(lang === 'sv' ? 'sv-SE' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '');
@@ -98,15 +99,25 @@ function ProjectsDialog({ start, closable, onClose }: { start: boolean; closable
         <button type="button" className="pp-btn pp-bordered" onClick={() => { setError(null); pickAndImport(setError); }}>{t('shell.dlg.import')}</button>
         <button type="button" className="pp-btn pp-bordered" title={t('shell.dlg.demoHint')} onClick={() => void loadDemo()}>{t('shell.dlg.demo')}</button>
       </>}>
-      <form onSubmit={(e) => { e.preventDefault(); void newProject(name); }} style={{ display: 'flex', gap: 6, alignItems: 'flex-end' }}>
-        <label style={{ flex: 1 }}><span className="pp-label-t">{t('shell.dlg.newName')}</span>
-          <input className="pp-field" value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <button type="submit" className="pp-btn pp-primary" style={{ height: 28 }}>{t('shell.dlg.create')}</button>
-      </form>
-      {error && <div className="pp-error" role="alert">{error}</div>}
-      <div>
-        <span className="pp-label-t">{t('shell.dlg.projects')}</span>
+      {start && (
+        <section aria-label={t('shell.dlg.sectionNew')}>
+          <div className="pp-label-t" style={{ fontWeight: 600 }}>{t('shell.dlg.sectionNew')}</div>
+          <form onSubmit={(e) => { e.preventDefault(); void newProject(name); }} style={{ display: 'flex', gap: 6, alignItems: 'flex-end' }}>
+            <label style={{ flex: 1 }}><span className="pp-label-t">{t('shell.dlg.newName')}</span>
+              <input className="pp-field" value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <button type="submit" className="pp-btn pp-primary" style={{ height: 28 }}>{t('shell.dlg.create')}</button>
+          </form>
+        </section>
+      )}
+      {error && (
+        <div className="pp-error" role="alert">
+          <div>{error.message}</div>
+          <div style={{ fontSize: 'var(--text-xs)', opacity: 0.85 }}>{t('shell.dlg.importErrorDetail', { msg: error.detail })}</div>
+        </div>
+      )}
+      <section aria-label={t('shell.dlg.sectionOpen')}>
+        <div className="pp-label-t" style={{ fontWeight: 600 }}>{t('shell.dlg.sectionOpen')}</div>
         {list.length === 0 ? <div className="pp-muted">{t('shell.dlg.noProjects')}</div> : (
           <div className="pp-list">
             {list.map((p) => (
@@ -129,7 +140,7 @@ function ProjectsDialog({ start, closable, onClose }: { start: boolean; closable
             ))}
           </div>
         )}
-      </div>
+      </section>
     </Dialog>
   );
 }
@@ -138,6 +149,7 @@ function VersionsDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const lang = useUiStore((s) => s.language);
   const project = useProjectStore((s) => s.project);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   const [list, setList] = useState<Awaited<ReturnType<typeof listVersions>> | null>(null);
   useEffect(() => { if (project) void listVersions(project.id).then(setList).catch(() => setList([])); }, [project?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -148,8 +160,18 @@ function VersionsDialog({ onClose }: { onClose: () => void }) {
         <div className="pp-list">
           {list.map((v) => (
             <div key={v.id} className="pp-list-row">
-              <span className="pp-grow"><span>{v.name}</span><span className="pp-muted" style={{ marginLeft: 8 }}>{new Date(v.savedAt).toLocaleString(lang === 'sv' ? 'sv-SE' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' })}</span></span>
-              <button type="button" className="pp-btn pp-bordered" onClick={() => void restoreVersion(v.id, v.name)}>{t('shell.dlg.restore')}</button>
+              {confirmId === v.id ? (
+                <>
+                  <span className="pp-grow pp-error" style={{ whiteSpace: 'normal' }}>{t('shell.dlg.restoreConfirm', { name: v.name })}</span>
+                  <button type="button" className="pp-btn pp-bordered pp-danger" data-testid="restore-confirm" onClick={() => void restoreVersion(v.id, v.name)}>{t('shell.dlg.restore')}</button>
+                  <button type="button" className="pp-btn pp-bordered" onClick={() => setConfirmId(null)}>{t('shell.cancel')}</button>
+                </>
+              ) : (
+                <>
+                  <span className="pp-grow"><span>{v.name}</span><span className="pp-muted" style={{ marginLeft: 8 }}>{new Date(v.savedAt).toLocaleString(lang === 'sv' ? 'sv-SE' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' })}</span></span>
+                  <button type="button" className="pp-btn pp-bordered" onClick={() => setConfirmId(v.id)}>{t('shell.dlg.restore')}</button>
+                </>
+              )}
             </div>
           ))}
         </div>

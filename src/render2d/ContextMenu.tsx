@@ -36,7 +36,11 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
       ref={ref}
       role="menu"
       aria-label={t('canvas.aria')}
-      onContextMenu={(e) => e.preventDefault()}
+      data-testid="canvas-menu"
+      // The menu lives inside the viewport host: keep pointer/context events from reaching its handlers.
+      onPointerDown={(e) => e.stopPropagation()}
+      onPointerUp={(e) => e.stopPropagation()}
+      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
       style={{
         position: 'absolute', left: x, top: y, zIndex: 20, minWidth: 168, padding: 3,
         background: 'var(--color-paper)', border: '1px solid var(--color-rule-strong)', borderRadius: 'var(--radius-md)',
@@ -49,6 +53,7 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
           <button
             key={it.key}
             role="menuitem"
+            data-testid={`menu-${it.key}`}
             disabled={it.disabled}
             onClick={() => {
               onClose();

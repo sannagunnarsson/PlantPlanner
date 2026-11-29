@@ -114,3 +114,7 @@
 button.pp-row { background: transparent; border: 0; font: inherit; color: inherit; }
 button.pp-row:hover { background: var(--color-chrome-2); }
 button.pp-row.is-selected { background: var(--color-accent-soft); }
+
+/* 2D canvas: visible keyboard focus indicator */
+.pp-canvas { outline: none; }
+.pp-canvas:focus-visible { outline: 2px solid var(--color-select); outline-offset: -2px; }

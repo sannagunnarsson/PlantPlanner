@@ -1,7 +1,7 @@
 import type { Project } from '@/domain/schema';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
-import { isElementVisible } from './visibility';
+import { isElementVisible } from '@/commands/visibility';
 import { elementShape } from './shapes';
 import { fitBox, type ViewSize, type WorldBox } from './viewTransform';
 

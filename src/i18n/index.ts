@@ -7,12 +7,13 @@ import { useUiStore } from '@/store/uiStore';
 import shell from './locales/shell';
 import canvas from './locales/canvas';
 import engineering from './locales/engineering';
+import commands from './locales/commands';
 
 export type Lang = 'sv' | 'en';
 type Dict = Record<string, string>;
 export interface LocaleBundle { sv: Dict; en: Dict }
 
-const bundles: LocaleBundle[] = [shell, canvas, engineering];
+const bundles: LocaleBundle[] = [shell, canvas, engineering, commands];
 const dict: Record<Lang, Dict> = { sv: {}, en: {} };
 for (const b of bundles) {
   Object.assign(dict.sv, b.sv);

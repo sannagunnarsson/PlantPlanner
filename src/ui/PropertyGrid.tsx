@@ -7,6 +7,7 @@ import { isEditable, setLocked, updateElement } from '@/commands/elements';
 import type { Element, Project } from '@/domain/schema';
 import { fmtMm } from './format';
 import { patchElements } from './layerCommands';
+import { layerName } from './layerNames';
 
 type T = (k: string, v?: Record<string, string | number>) => string;
 
@@ -267,7 +268,7 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
         <ReadOnly label={t('shell.f.type')} value={t(`shell.type.${el.type}`)} />
         <TextField label={t('shell.f.name')} value={el.name} disabled={!editable} onCommit={(v) => set({ name: v })} />
         <SelectField label={t('shell.f.level')} value={el.levelId} disabled={!editable} onCommit={(v) => set({ levelId: v })} options={project.levels.map((l) => [l.id, l.name])} />
-        <SelectField label={t('shell.f.layer')} value={el.layerId} disabled={!editable} onCommit={(v) => set({ layerId: v })} options={project.layers.map((l) => [l.id, l.name])} />
+        <SelectField label={t('shell.f.layer')} value={el.layerId} disabled={!editable} onCommit={(v) => set({ layerId: v })} options={project.layers.map((l) => [l.id, layerName(l, t)])} />
         <SelectField label={t('shell.f.phase')} value={el.phase} disabled={!editable} onCommit={(v) => set({ phase: v as Element['phase'] })}
           options={(['existing', 'proposed', 'demolish'] as const).map((p) => [p, t(`shell.phase.${p}`)])} />
       </Group>
@@ -304,7 +305,7 @@ function MultiProps({ project, els }: { project: Project; els: Element[] }) {
           options={(['existing', 'proposed', 'demolish'] as const).map((p) => [p, t(`shell.phase.${p}`)])}
           onCommit={(v) => execute(patchElements(ids, { phase: v as Element['phase'] }))} />
         <SelectField label={t('shell.f.layer')} value={common('layerId')} mixed={mixedStr}
-          options={project.layers.map((l) => [l.id, l.name])}
+          options={project.layers.map((l) => [l.id, layerName(l, t)])}
           onCommit={(v) => execute(patchElements(ids, { layerId: v }))} />
       </Group>
       <Group title={t('shell.props.constraints')}>

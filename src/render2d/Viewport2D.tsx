@@ -6,7 +6,8 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { Element, Id, OpeningElement, Vec2, WallElement } from '@/domain/schema';
 import { useProjectStore } from '@/store/projectStore';
 import { useUiStore } from '@/store/uiStore';
-import { deleteElements, isEditable, moveElements, setHidden, setLocked } from '@/commands/elements';
+import { isEditable, moveElements, setHidden, setLocked } from '@/commands/elements';
+import { deleteSelection } from '@/ui/selectionActions';
 import { buildSnapCandidates, findSnap, type SnapCandidates, type SnapResult } from '@/geometry';
 import { registerCommandHandler } from '@/ui/commandLine';
 import { t } from '@/i18n';
@@ -20,7 +21,7 @@ import { boxSelect, pickAt, rectFrom } from './hitTest';
 import { elementShape } from './shapes';
 import { pathOf } from './drawStyle';
 import { fitToExtents, setViewportSize } from './fit';
-import { isElementVisible } from './visibility';
+import { isElementVisible } from '@/commands/visibility';
 import { panByScreen, screenToWorld, worldMatrix, worldToScreen, zoomAbout, type ViewSize } from './viewTransform';
 
 export { fitToExtents } from './fit';
@@ -72,6 +73,18 @@ const ElementLayers = memo(function ElementLayers({ els, openingsByWall, hostWal
 });
 const EMPTY: OpeningElement[] = [];
 
+function OutlinePaths({ o, color, fillOpacity, strokeOpacity, strokeWidth, round, testId }: {
+  o: Outline; testId?: string; color: string; fillOpacity: number; strokeOpacity?: number; strokeWidth: number; round?: boolean;
+}) {
+  const common = { stroke: color, strokeOpacity, strokeWidth, vectorEffect: 'non-scaling-stroke' as const, strokeLinejoin: round ? ('round' as const) : undefined };
+  return (
+    <>
+      {o.rings && <path data-testid={testId} d={o.rings} fill={color} fillOpacity={fillOpacity} {...common} />}
+      {o.lines && <path data-testid={testId && `${testId}-lines`} d={o.lines} fill="none" {...common} />}
+    </>
+  );
+}
+
 // ---- drag state -------------------------------------------------------------------------------
 type Drag =
   | { kind: 'pan'; last: Vec2 }
@@ -80,6 +93,10 @@ type Drag =
   | { kind: 'box'; startScreen: Vec2; startWorld: Vec2; additive: boolean };
 
 const ZERO: Vec2 = { x: 0, y: 0 };
+
+/** Selection/hover outline: closed rings may be filled; open polylines (routes, dimensions) are stroke only. */
+interface Outline { rings: string; lines: string }
+const NO_OUTLINE: Outline = { rings: '', lines: '' };
 
 export function Viewport2D() {
   const project = useProjectStore((s) => s.project);
@@ -238,6 +255,7 @@ export function Viewport2D() {
       }
       lastMidClick.current = { t: now, x: sp.x, y: sp.y };
       drag.current = { kind: 'pan', last: sp };
+      setSnapHit(null);
       setPanning(true);
       e.currentTarget.setPointerCapture(e.pointerId);
       return;
@@ -246,6 +264,7 @@ export function Viewport2D() {
     setMenu(null);
     if (spaceDown.current || ui.tool === 'pan') {
       drag.current = { kind: 'pan', last: sp };
+      setSnapHit(null);
       setPanning(true);
       e.currentTarget.setPointerCapture(e.pointerId);
       return;
@@ -320,7 +339,10 @@ export function Viewport2D() {
           drag.current = null;
           return;
         }
-      } else drag.current = { kind: 'box', startScreen: d.startScreen, startWorld: d.startWorld, additive: d.additive };
+      } else {
+        drag.current = { kind: 'box', startScreen: d.startScreen, startWorld: d.startWorld, additive: d.additive };
+        setSnapHit(null);
+      }
     }
     const cur = drag.current;
     if (cur?.kind === 'move') {
@@ -383,6 +405,7 @@ export function Viewport2D() {
   };
 
   const onPointerLeave = () => {
+    setSnapHit(null);
     if (drag.current) return;
     const ui = useUiStore.getState();
     ui.setCursor(null);
@@ -455,34 +478,32 @@ export function Viewport2D() {
       },
       {
         key: 'delete', icon: 'delete', label: t('canvas.menu.delete'), disabled: sel.length === 0,
-        onSelect: () => {
-          if (sel.every((id) => !isEditable(p!, p!.elements[id]!))) flash(t('canvas.locked'));
-          exec(deleteElements(sel));
-          ui.select([]);
-        },
+        onSelect: () => deleteSelection(),
       },
     ];
   };
 
   // ---- overlays
   const delta = moveDelta ?? ZERO;
-  const outlineOf = (ids: readonly Id[], moved: boolean) => {
-    if (!project) return null;
-    let d = '';
+  const outlineOf = (ids: readonly Id[], moved: boolean): Outline => {
+    if (!project) return NO_OUTLINE;
+    let rings = '';
+    let lines = '';
     for (const id of ids) {
       const el = project.elements[id];
       if (!el || !isElementVisible(project, el)) continue;
       if (moved !== movingSet.has(id)) continue;
       const sh = elementShape(el, project);
       if (!sh) continue;
-      d += pathOf(sh.rings, true) + sh.lines.map((l) => pathOf([l.pts], false)).join('');
+      rings += pathOf(sh.rings, true);
+      lines += sh.lines.map((l) => pathOf([l.pts], false)).join('');
     }
-    return d;
+    return { rings, lines };
   };
   const selStatic = useMemo(() => outlineOf(selection, false), [selection, project, movingSet]); // eslint-disable-line react-hooks/exhaustive-deps
-  const selMoved = moveDelta ? outlineOf(selection, true) : '';
-  const hoverD = hoverId && !selection.includes(hoverId) ? outlineOf([hoverId], false) : '';
-  const hiD = highlightIds.length ? outlineOf(highlightIds, false) : '';
+  const selMoved = moveDelta ? outlineOf(selection, true) : NO_OUTLINE;
+  const hoverD = hoverId && !selection.includes(hoverId) ? outlineOf([hoverId], false) : NO_OUTLINE;
+  const hiD = highlightIds.length ? outlineOf(highlightIds, false) : NO_OUTLINE;
 
   const grips = useMemo(() => {
     if (!project || selection.length === 0 || selection.length > 30) return [];
@@ -508,6 +529,8 @@ export function Viewport2D() {
   return (
     <div
       ref={hostRef}
+      className="pp-canvas"
+      data-testid="canvas"
       tabIndex={0}
       role="application"
       aria-label={t('canvas.aria')}
@@ -527,7 +550,7 @@ export function Viewport2D() {
         const a = document.activeElement;
         if (!a || a === document.body) hostRef.current?.focus({ preventScroll: true });
       }}
-      style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: 'var(--color-paper)', cursor, outline: 'none', touchAction: 'none', userSelect: 'none' }}
+      style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: 'var(--color-paper)', cursor, touchAction: 'none', userSelect: 'none' }}
     >
       <svg width={size.w} height={size.h} style={{ display: 'block' }}>
         <defs>
@@ -548,11 +571,13 @@ export function Viewport2D() {
             </>
           )}
           {/* overlays that follow geometry */}
-          {hoverD && <path d={hoverD} fill="var(--color-select)" fillOpacity={0.05} stroke="var(--color-select)" strokeOpacity={0.55} strokeWidth={2} vectorEffect="non-scaling-stroke" />}
-          {hiD && <path d={hiD} fill="var(--color-warn)" fillOpacity={0.12} stroke="var(--color-warn)" strokeWidth={3.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
-          {selStatic && <path d={selStatic} fill="var(--color-select)" fillOpacity={0.06} stroke="var(--color-select)" strokeWidth={2} vectorEffect="non-scaling-stroke" />}
-          {selMoved && (
-            <path d={selMoved} transform={`translate(${delta.x} ${delta.y})`} fill="var(--color-select)" fillOpacity={0.06} stroke="var(--color-select)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          <OutlinePaths o={hoverD} color="var(--color-select)" fillOpacity={0.05} strokeOpacity={0.55} strokeWidth={2} />
+          <OutlinePaths o={hiD} color="var(--color-warn)" fillOpacity={0.12} strokeWidth={3.5} round />
+          <OutlinePaths testId="sel-outline" o={selStatic} color="var(--color-select)" fillOpacity={0.12} strokeWidth={2} />
+          {selMoved.rings + selMoved.lines && (
+            <g transform={`translate(${delta.x} ${delta.y})`}>
+              <OutlinePaths o={selMoved} color="var(--color-select)" fillOpacity={0.12} strokeWidth={2} />
+            </g>
           )}
         </g>
         {/* screen-space overlays */}

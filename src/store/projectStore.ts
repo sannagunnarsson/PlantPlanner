@@ -11,12 +11,17 @@ enablePatches();
 export interface Command {
   /** Short human-readable label shown in command history, e.g. "Move 2 objects". */
   label: string;
+  /** i18n key for `label` (commands stay pure; the History tab translates it, falling back to `label`). */
+  labelKey?: string;
+  labelVars?: Record<string, string | number>;
   /** Mutates the Immer draft. Must be deterministic and must not touch anything else. */
   apply: (draft: Project) => void;
 }
 
 export interface HistoryEntry {
   label: string;
+  labelKey?: string;
+  labelVars?: Record<string, string | number>;
   at: string;
   patches: Patch[];
   inverse: Patch[];
@@ -60,7 +65,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     });
     // Only the timestamp changed -> no-op command, do not pollute history.
     if (patches.length <= 1 && patches.every((p) => p.path[0] === 'updatedAt')) return;
-    const entry: HistoryEntry = { label: command.label, at: new Date().toISOString(), patches, inverse };
+    const entry: HistoryEntry = { label: command.label, labelKey: command.labelKey, labelVars: command.labelVars, at: new Date().toISOString(), patches, inverse };
     set({
       project: next,
       undoStack: [...undoStack, entry].slice(-HISTORY_LIMIT),

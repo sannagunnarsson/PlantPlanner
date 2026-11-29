@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
-import { deleteElements } from '@/commands/elements';
-import { TOOLS } from '@/ui/tools';
+import { TOOLS, requestTool } from '@/ui/tools';
+import { deleteSelection } from '@/ui/selectionActions';
 import { useShellStore } from '@/ui/shellStore';
 import { saveNow } from './projectSession';
 
@@ -31,13 +31,13 @@ export function useShortcuts() {
       if (e.key === 'F3') { e.preventDefault(); ui.setSnap({ enabled: !ui.snap.enabled }); return; }
       if (e.key === 'F8') { e.preventDefault(); ui.setSnap({ ortho: !ui.snap.ortho }); return; }
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (ui.selection.length) { proj.execute(deleteElements(ui.selection)); ui.select([]); }
+        if (ui.selection.length) deleteSelection();
         return;
       }
       if (e.key === 'Escape') { ui.setTool('select'); ui.select([]); return; }
       if (!proj.project) return;
       const tool = TOOLS.find((x) => x.key.toLowerCase() === key);
-      if (tool && !e.shiftKey) { e.preventDefault(); ui.setTool(tool.id); }
+      if (tool && !e.shiftKey) { e.preventDefault(); requestTool(tool.id); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

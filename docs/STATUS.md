@@ -17,5 +17,12 @@
 - 2D viewport (CAD agent, `src/render2d`): SVG plan with adaptive grid, all element types, selection (click/window/crossing box), drag-move with snapping (one `moveElements` per drag), arrow nudge, context menu, fit-to-extents (`fitToExtents`, `zoom fit`/`zooma`). Pure logic + tests: viewTransform, hitTest/shapes. Drawing tools not built (milestone 2); labels are fixed pixel size so they overlap when zoomed far out.
 - Door swing convention: `left-*` hinges at wall-start side, `*-in` swings to the wall's left-hand side. Rooms/reference images are backdrops: drag from them starts a box select, click selects.
 
+## QA fixes round 1 (Implementation & Integration)
+- Context menu fixed (stops pointerdown/contextmenu propagation to the viewport host). Draw tools are gated by `implemented` in `src/ui/tools.ts` (all false until milestone 2; flip flags to enable). Use `requestTool`/`isToolImplemented` instead of `setTool` for user-initiated tool changes.
+- `isElementVisible`/`inActiveAlternative` live in `src/commands/visibility.ts` (used by select-all, explorer, viewport). Command labels: `labelKey`/`labelVars` on `Command` + `HistoryEntry` (small addition in src/store/projectStore.ts), translated in the History tab via `cmd.*` keys (`src/i18n/locales/commands.ts`). Built-in layer names translate via `layer.<id>` keys (`src/ui/layerNames.ts`).
+- E2E: e2e/m1-qa-fixes.spec.ts; unit: src/commands/visibility.test.ts.
+
 ## Known issues
-(none yet)
+- Component/room labels are hidden when estimated text width (0.6 x font px x chars) exceeds the footprint's screen width; this is an estimate, not measured text, and labels of overlapping elements (e.g. room name under a component) can still collide.
+- Locked-element notices for Delete reuse `canvas.locked`/`canvas.lockedSome` (wording generalised to "cannot be changed").
+- Visual checks done in the ~800x600 Browser pane only.

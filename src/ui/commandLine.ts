@@ -7,10 +7,11 @@
 import { fitToExtents } from '@/render2d/fit';
 import { useUiStore, type ToolId } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
-import { deleteElements } from '@/commands/elements';
 import { t } from '@/i18n';
 import { useShellStore } from './shellStore';
 import { scaleToRatio } from './format';
+import { isToolImplemented, plannedToolText } from './tools';
+import { deleteSelection } from './selectionActions';
 
 export interface CommandContext {
   /** Write an output line to the command log. */
@@ -65,6 +66,10 @@ const builtin: CommandHandler = (input, ctx) => {
 
   for (const [tool, names] of Object.entries(TOOL_ALIASES) as [ToolId, string[]][]) {
     if (names.includes(head) && rest.length === 0) {
+      if (!isToolImplemented(tool)) {
+        ctx.print(plannedToolText(tool));
+        return true;
+      }
       ui.setTool(tool);
       ctx.print(t('shell.cmd.tool', { name: t(`shell.tool.${tool}`) }));
       return true;
@@ -95,9 +100,10 @@ const builtin: CommandHandler = (input, ctx) => {
     }
     case 'delete': case 'del': case 'erase': case 'radera': case 'ta': {
       if (!ui.selection.length) { ctx.print(t('shell.cmd.nothing')); return true; }
-      proj.execute(deleteElements(ui.selection));
-      ui.select([]);
-      ctx.print(t('shell.cmd.deleted'));
+      const before = useProjectStore.getState().undoStack.length;
+      deleteSelection();
+      if (useProjectStore.getState().undoStack.length > before) ctx.print(t('shell.cmd.deleted'));
+      else ctx.print(t('canvas.locked'));
       return true;
     }
     case 'save': case 'spara':
