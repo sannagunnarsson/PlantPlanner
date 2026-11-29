@@ -51,6 +51,46 @@ const ElementBase = z.object({
   notes: z.string().default(''),
 });
 
+/**
+ * Fuel storage configuration for a room with roomKind 'storage'. Every field is a user input;
+ * none of them is inferred. Storage outputs act as connection ports (network 'fuel') so routes
+ * can attach to them: RouteElement.fromPort = { elementId: roomId, portId: output.id }.
+ */
+export const StorageConfig = z.object({
+  usableFillingHeightMm: z.number().positive().default(2500),
+  /** Share of the gross volume that is actually filled (0–1). */
+  fillFactor: z.number().min(0).max(1).default(0.8),
+  /** Volume not reachable by the extraction system (m³). */
+  deadVolumeM3: z.number().min(0).default(0),
+  fuel: z
+    .object({
+      moisturePercentWetBasis: z.number().min(0).max(70).default(35),
+      /** Dry-basis lower heating value, kWh/kg dry matter. */
+      lhvDryKwhPerKg: z.number().positive().default(5.3),
+      bulkDensityKgPerM3: z.number().positive().default(250),
+    })
+    .default({ moisturePercentWetBasis: 35, lhvDryKwhPerKg: 5.3, bulkDensityKgPerM3: 250 }),
+  /** Which extraction features the existing storage has. None is required. */
+  features: z
+    .object({
+      pushFloor: z.boolean().default(false),
+      screws: z.boolean().default(false),
+      agitator: z.boolean().default(false),
+      other: z.string().default(''),
+    })
+    .default({ pushFloor: false, screws: false, agitator: false, other: '' }),
+  /** Fuel output points (world mm; z = elevation of the output). */
+  outputs: z
+    .array(z.object({ id: Id, name: z.string(), position: Vec3, direction: Vec3.default({ x: 1, y: 0, z: 0 }) }))
+    .default([]),
+  /** Refilling access (hatches, openings) in plan, world mm. */
+  refillOpenings: z.array(z.object({ id: Id, name: z.string(), position: Vec2, widthMm: z.number().positive() })).default([]),
+  /** Boiler fuel input power used for autonomy (kW). Link to boiler data arrives in Milestone 5. */
+  averageFuelPowerKw: z.number().positive().default(100),
+  peakFuelPowerKw: z.number().positive().default(170),
+});
+export type StorageConfig = z.infer<typeof StorageConfig>;
+
 /** Closed polygon space (room, storage room, culvert, shaft). Outline in world mm. */
 export const RoomElement = ElementBase.extend({
   type: z.literal('room'),
@@ -58,6 +98,8 @@ export const RoomElement = ElementBase.extend({
   outline: z.array(Vec2).min(3),
   floorElevationMm: z.number().default(0),
   ceilingHeightMm: z.number().positive().default(3000),
+  /** Only meaningful for roomKind 'storage'. Optional and additive: no schema bump needed. */
+  storage: StorageConfig.optional(),
 });
 export type RoomElement = z.infer<typeof RoomElement>;
 
