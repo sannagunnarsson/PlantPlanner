@@ -125,6 +125,18 @@ function buildElements(): Element[] {
       swing: 'right-in',
     },
 
+    // Existing wall penetration for the ventilation duct (y = 6500 crosses the angled wall 625 mm from its start).
+    {
+      ...meta('demo-vent-penetration', 'Genomföring ventilation', EXISTING_BUILDING),
+      type: 'opening',
+      hostWallId: 'demo-wall-boiler-angled',
+      openingKind: 'opening',
+      offsetAlongMm: 625,
+      widthMm: 700, // the duct crosses the wall obliquely, so the cut along the wall is wider than Ø400
+      heightMm: 600,
+      sillHeightMm: 2700,
+    },
+
     // Column obstacle inside the boiler room.
     {
       ...meta('demo-column', 'Pelare', EXISTING_BUILDING),
@@ -295,6 +307,15 @@ export function addDemoRoutes(project: Project): void {
   });
   // Drop consecutive duplicate points (e.g. when two ports already share an elevation).
   const dedupe = (pts: Vec3[]) => pts.filter((q, i) => i === 0 || Math.hypot(q.x - pts[i - 1]!.x, q.y - pts[i - 1]!.y, q.z - pts[i - 1]!.z) > 0.5);
+  // Flue path: rise from the boiler outlet, run level, then climb the last leg into the chimney
+  // inlet so the flue never descends toward the chimney.
+  const fluePath = (from: Vec3): Vec3[] => {
+    const run = Math.min(from.z + 200, chimney.z - 100);
+    return dedupe([from, { x: from.x, y: from.y, z: run }, { x: from.x, y: chimney.y, z: run }, { x: chimney.x + 300, y: chimney.y, z: run }, chimney]);
+  };
+  const aFlue = port('demo-boiler-a', 'flue-gas-out');
+  const flueA = project.elements['demo-route-flue-gas'];
+  if (flueA?.type === 'route') flueA.points = fluePath(aFlue);
   const routes: Element[] = [
     {
       ...base('demo-route-fuel-a', 'Bränsle lager till skruv (Alt A)', 'layer-fuel', 'demo-alt-a'),
@@ -313,7 +334,7 @@ export function addDemoRoutes(project: Project): void {
     {
       ...base('demo-route-flue-b', 'Rökgasrör panna B till skorsten (Alt B)', 'layer-flue', 'demo-alt-b'),
       type: 'route', network: 'flue-gas', diameterMm: 400,
-      points: dedupe([bFlue, { x: bFlue.x, y: bFlue.y, z: Math.max(bFlue.z, 2300) }, { x: chimney.x, y: bFlue.y, z: Math.max(bFlue.z, 2300) }, { x: chimney.x, y: chimney.y, z: Math.max(bFlue.z, 2300) }, chimney]),
+      points: fluePath(bFlue),
       fromPort: { elementId: 'demo-boiler-b', portId: 'flue-gas-out' },
       toPort: { elementId: 'demo-chimney', portId: 'flue-gas-in' },
     },

@@ -165,6 +165,12 @@ describe('checkRoute', () => {
     expect(has(tight, 'route.obstacle')).toBe(false);
     // opening too narrow even without radius: collision
     expect(has(run(through(1000, 200), 150), 'route.obstacle')).toBe(false);
+    // oblique 45° crossing: needs ≈ d/sin45 + t·cot45 ≈ 283 + 202 mm along the wall
+    const oblique = route('r', [[4000, -1000, 1000], [6000, 1000, 1000]], { diameterMm: 200 });
+    expect(has(run(oblique, 600), 'route.opening-clearance')).toBe(false);
+    expect(has(run(oblique, 600), 'route.obstacle')).toBe(false);
+    expect(has(run(oblique, 400), 'route.opening-clearance')).toBe(true);
+    expect(has(run(oblique, 150), 'route.obstacle')).toBe(true);
     // pipe radius counts for plain obstacles
     const ob: ObstacleElement = { ...base, id: 'o', type: 'obstacle', obstacleKind: 'column', position: { x: 5000, y: 250 }, rotationDeg: 0, widthMm: 400, depthMm: 400, heightMm: 3000, baseElevationMm: 0 };
     const fat = route('r', [[0, 0, 500], [9000, 0, 500]], { diameterMm: 100 });

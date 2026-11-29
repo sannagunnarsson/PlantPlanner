@@ -15,7 +15,7 @@ import { findWorldPort } from '@/networks/ports';
 import { checkRoute, routeMetrics } from '@/networks/routes';
 
 const NETWORKS: NetworkKind[] = ['fuel', 'water-supply', 'water-return', 'ventilation', 'flue-gas', 'electrical', 'custom'];
-const SEV_ICON: Record<IssueSeverity, ReactNode> = {
+export const SEV_ICON: Record<IssueSeverity, ReactNode> = {
   collision: <CircleX size={13} style={{ color: 'var(--color-danger)' }} />,
   warning: <TriangleAlert size={13} style={{ color: 'var(--color-warn)' }} />,
   'missing-info': <CircleHelp size={13} style={{ color: 'var(--color-ink-2)' }} />,

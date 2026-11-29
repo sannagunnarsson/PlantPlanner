@@ -396,7 +396,7 @@ function chimney(): DefInput {
         id: 'flue-gas-in',
         name: 'Rökgasinlopp',
         network: 'flue-gas',
-        local: v3(200, 0, 1000),
+        local: v3(200, 0, 2400),
         direction: v3(1, 0, 0),
         flow: 'in',
         diameterMm: 400,

@@ -158,20 +158,33 @@ function collectObstacles(project: Project): Obstacle[] {
 type OpeningResult = 'free' | 'tight' | 'blocked';
 
 /** Does the segment part inside the wall pass through a hosted opening, with and without pipe radius? */
-function openingResult(project: Project, wall: WallElement, a: Vec3, b: Vec3, r: number, iv: [number, number]): OpeningResult {
+function openingResult(project: Project, wall: WallElement, a: Vec3, b: Vec3, r: number): OpeningResult {
   let tight = false;
+  // Oblique crossings cut a wider slot along the wall: chord = d / sin(angle between pipe and wall).
+  const wdx = wall.end.x - wall.start.x;
+  const wdy = wall.end.y - wall.start.y;
+  const sdx = b.x - a.x;
+  const sdy = b.y - a.y;
+  const den = Math.hypot(wdx, wdy) * Math.hypot(sdx, sdy);
+  const sin = den > 0 ? Math.max(Math.abs(wdx * sdy - wdy * sdx) / den, 0.2) : 1;
   for (const o of Object.values(project.elements)) {
     if (o.type !== 'opening' || o.hostWallId !== wall.id || !isElementVisible(project, o)) continue;
     const covers = (rad: number): boolean => {
-      // Opening box with pipe radius deducted, made thick enough to cover the radius-expanded wall interval.
-      const w = o.widthMm - 2 * rad;
+      // Opening box with the pipe's along-wall half-chord deducted, exactly as thick as the
+      // radius-expanded wall interval (plus a small tolerance) so oblique pipes are not misjudged.
+      const w = o.widthMm - (2 * rad) / sin;
       if (w <= 0) return false;
-      const ow = openingWorld({ offsetAlongMm: o.offsetAlongMm, widthMm: w }, { ...wall, thicknessMm: wall.thicknessMm + 4 * r + 2000 });
       const z0 = wall.baseElevationMm + o.sillHeightMm + rad;
       const z1 = wall.baseElevationMm + o.sillHeightMm + o.heightMm - rad;
       if (z1 <= z0) return false;
+      // Centreline interval inside the wall slab (unbounded along the wall, any height).
+      const slab = openingWorld({ offsetAlongMm: o.offsetAlongMm, widthMm: 1e7 }, { ...wall, thicknessMm: wall.thicknessMm + 2 });
+      const need = clipSegmentPrism(a, b, { footprint: slab.polygon, minZ: -1e7, maxZ: 1e7 });
+      if (!need) return true;
+      // The centreline must stay inside the narrowed slot over that whole interval.
+      const ow = openingWorld({ offsetAlongMm: o.offsetAlongMm, widthMm: w }, { ...wall, thicknessMm: wall.thicknessMm + 4 });
       const c = clipSegmentPrism(a, b, { footprint: ow.polygon, minZ: z0, maxZ: z1 }, -CLIP_TOL_MM);
-      return !!c && c[0] <= iv[0] + 1e-6 && c[1] >= iv[1] - 1e-6;
+      return !!c && c[0] <= need[0] + 1e-6 && c[1] >= need[1] - 1e-6;
     };
     if (covers(r)) return 'free';
     if (covers(0)) tight = true;
@@ -266,7 +279,7 @@ export function checkRoute(project: Project, route: RouteElement): Issue[] {
       const el = project.elements[ob.id];
       const vars = { obstacle: el?.name || el?.type || ob.id };
       if (ob.wall) {
-        const res = openingResult(project, ob.wall, a, b, r, iv);
+        const res = openingResult(project, ob.wall, a, b, r);
         if (res === 'free') continue;
         if (res === 'tight') {
           issues.push(issue('route.opening-clearance', 'warning', [route.id, ob.id], vars, { x: m.x, y: m.y }));

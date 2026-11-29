@@ -6,6 +6,7 @@ import { useShellStore } from './shellStore';
 import { runCommand } from './commandLine';
 import { useToolPrompt } from '@/render2d/tools/promptStore';
 import { forwardToolKey, hasActiveTool } from '@/render2d/Viewport2D';
+import { IssuesTab } from './IssuesTab';
 
 export function BottomPanel() {
   const t = useT();
@@ -20,7 +21,7 @@ export function BottomPanel() {
           <button key={id} type="button" role="tab" className="pp-tab" aria-selected={current === id} onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
-      {current === 'issues' && <div className="pp-scroll"><div className="pp-empty">{t('shell.issues.empty')}</div></div>}
+      {current === 'issues' && <IssuesTab />}
       {current === 'history' && <History />}
       {current === 'command' && <CommandTab />}
     </>
