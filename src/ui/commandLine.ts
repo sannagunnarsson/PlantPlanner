@@ -34,7 +34,7 @@ export function registerCommandHandler(handler: CommandHandler): () => void {
   };
 }
 
-const TOOL_ALIASES: Record<ToolId, string[]> = {
+const TOOL_ALIASES: Partial<Record<ToolId, string[]>> = {
   select: ['select', 'markera', 'välj', 'valj', 'v'],
   pan: ['pan', 'panorera', 'h'],
   wall: ['wall', 'vägg', 'vagg', 'w'],

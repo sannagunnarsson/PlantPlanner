@@ -3,12 +3,14 @@ import type { ComponentType } from 'react';
 import { useUiStore, type ToolId } from '@/store/uiStore';
 import { t } from '@/i18n';
 import { useShellStore } from './shellStore';
+import { hasTool } from '@/render2d/tools/registry';
+import '@/render2d/tools';
 
 export interface ToolDef {
   id: ToolId;
   key: string;
   icon: ComponentType<{ size?: number; strokeWidth?: number }>;
-  /** False = drawing tool not built yet (milestone 2): shown disabled and never activated. Flip to enable. */
+  /** Legacy flag; availability is now decided by the tool registry (see isToolImplemented). */
   implemented: boolean;
 }
 
@@ -27,9 +29,9 @@ export const TOOLS: ToolDef[] = [
 
 export const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
-/** Tools not listed in TOOLS (obstacle, calibrate) count as not implemented. */
+/** select/pan are built into the viewport; every other tool is available once it registers an InteractiveTool. */
 export function isToolImplemented(id: ToolId): boolean {
-  return TOOLS.find((x) => x.id === id)?.implemented ?? false;
+  return id === 'select' || id === 'pan' || hasTool(id);
 }
 
 /** Text for tooltips/notices: "<tool>: Planerad – milstolpe 2". */

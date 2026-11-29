@@ -16,7 +16,16 @@ export type ToolId =
   | 'route'
   | 'measure'
   | 'dimension'
-  | 'calibrate';
+  | 'calibrate'
+  // Modify tools (operate on the selection; pick base points on canvas)
+  | 'move'
+  | 'copy'
+  | 'rotate'
+  | 'mirror'
+  | 'offset'
+  | 'trim'
+  | 'extend'
+  | 'align';
 
 export type ViewMode = '2d' | '3d' | 'split';
 export type BottomTab = 'issues' | 'analysis' | 'schedule' | 'history' | 'command';
@@ -60,6 +69,9 @@ interface UiState {
   bottomTab: BottomTab;
   /** Elements to highlight from the issue inspector. */
   highlightIds: Id[];
+  /** When non-empty, only these elements are drawn and pickable (Isolate). */
+  isolateIds: Id[];
+  setIsolate: (ids: Id[]) => void;
   setLanguage: (l: 'sv' | 'en') => void;
   setTool: (t: ToolId) => void;
   setPlacingDefinition: (id: Id | null) => void;
@@ -100,6 +112,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   panels: { left: true, right: true, bottom: true, leftWidth: 260, rightWidth: 300, bottomHeight: 200 },
   bottomTab: 'issues',
   highlightIds: [],
+  isolateIds: [],
+  setIsolate: (isolateIds) => set({ isolateIds }),
   setLanguage: (language) => {
     localStorage.setItem('pp.lang', language);
     set({ language });

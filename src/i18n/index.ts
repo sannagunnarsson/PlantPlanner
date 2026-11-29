@@ -13,7 +13,10 @@ export type Lang = 'sv' | 'en';
 type Dict = Record<string, string>;
 export interface LocaleBundle { sv: Dict; en: Dict }
 
-const bundles: LocaleBundle[] = [shell, canvas, engineering, commands];
+import modify from './locales/modify';
+import measure from './locales/measure';
+
+const bundles: LocaleBundle[] = [modify, measure, shell, canvas, engineering, commands];
 const dict: Record<Lang, Dict> = { sv: {}, en: {} };
 for (const b of bundles) {
   Object.assign(dict.sv, b.sv);
