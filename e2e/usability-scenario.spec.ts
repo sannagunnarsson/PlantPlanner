@@ -578,6 +578,8 @@ test('usability scenario: boiler room from an empty workspace', async ({ page })
     await page.getByRole('button', { name: '3D-vy' }).click();
     await expect(page.getByTestId('viewport-3d')).toBeVisible();
     await expect(page.getByTestId('viewport-3d').locator('canvas').first()).toBeVisible();
+    // The canvas has the browser default 300x150 until its first layout.
+    await expect.poll(async () => (await page.getByTestId('viewport-3d').locator('canvas').first().boundingBox())!.width).toBeGreaterThan(300);
     const box = await page.getByTestId('viewport-3d').locator('canvas').first().boundingBox();
     expect(box!.width).toBeGreaterThan(300);
     expect(box!.height).toBeGreaterThan(300);
