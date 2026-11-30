@@ -16,7 +16,7 @@ import {
   MIN_STEP_MM, PLACEMENT_CRITERIA, PLACEMENT_ROTATIONS,
   type PlacementCandidate, type PlacementCriterion, type PlacementResultOk,
 } from '@/optimisation/placement';
-import { eligibleComponents, roomsOnLevel, useOptimStore } from './optimStore';
+import { eligibleComponents, isResultStale, roomsOnLevel, useOptimStore } from './optimStore';
 import './optim.css';
 
 const PANEL_WIDTH = 400;
@@ -106,7 +106,7 @@ function Panel({ project }: { project: Project }) {
   }, [st.close]);
 
   const result = st.result && st.result.componentId === st.componentId ? st.result : null;
-  const stale = !!result && st.resultProject !== project;
+  const stale = !!result && isResultStale(st.resultProject, project);
   const canRun = !!st.componentId && !!st.roomId && st.rotationsDeg.length > 0 && st.stepMm >= MIN_STEP_MM && !st.running;
 
   const width = rect ? Math.min(PANEL_WIDTH, rect.width) : PANEL_WIDTH;

@@ -91,8 +91,8 @@ function ExportDialogBody() {
             {st.kind === 'png' && (
               <Field label={t('exp.field.dpi')}>
                 <select className="pp-field" value={st.dpi} onChange={(e) => st.set({ dpi: e.target.value === '300' ? 300 : 150 })}>
-                  <option value={150}>150 dpi</option>
-                  <option value={300}>300 dpi</option>
+                  <option value={150}>{t('exp.dpi', { dpi: 150 })}</option>
+                  <option value={300}>{t('exp.dpi', { dpi: 300 })}</option>
                 </select>
               </Field>
             )}
@@ -104,7 +104,7 @@ function ExportDialogBody() {
               </Field>
             )}
             {(isPlan || st.kind === 'report') && (
-              <div className="exp-wide" style={{ display: 'flex', gap: 16 }}>
+              <div className="exp-wide exp-checks">
                 <label className="exp-check"><input type="checkbox" checked={st.includeDimensions} onChange={(e) => st.set({ includeDimensions: e.target.checked })} />{t('exp.opt.dimensions')}</label>
                 {isPlan && <label className="exp-check"><input type="checkbox" checked={st.includeIssues} onChange={(e) => st.set({ includeIssues: e.target.checked })} />{t('exp.opt.issues')}</label>}
               </div>
@@ -112,11 +112,11 @@ function ExportDialogBody() {
           </div>
 
           {sheet && previewUrl && (
-            <figure className="exp-preview" style={{ margin: 0 }}>
+            <figure className="exp-preview">
               <img src={previewUrl} alt={t('exp.preview')} />
               <figcaption className="exp-preview-cap">
                 {t('exp.preview.caption', { scale: `1:${sheet.denominator}`, paper: sheet.paper === 'custom' ? t('exp.sheet.custom') : sheet.paper, w: sheet.widthMm, h: sheet.heightMm })}
-                {png ? ` · ${png.widthPx} × ${png.heightPx} px${png.capped ? ` (${png.dpi} dpi)` : ''}` : ''}
+                {png ? ` · ${t('exp.pxSize', { w: png.widthPx, h: png.heightPx })}${png.capped ? ` (${t('exp.dpi', { dpi: png.dpi })})` : ''}` : ''}
               </figcaption>
             </figure>
           )}

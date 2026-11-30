@@ -11,6 +11,7 @@
 .exp-check { display: flex; align-items: center; gap: 6px; }
 .exp-hint { color: var(--color-ink-2); margin: 0; }
 .exp-error { color: var(--color-danger); margin: 0; }
-.exp-preview { border: 1px solid var(--color-rule); background: var(--color-chrome); padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.exp-preview { margin: 0; border: 1px solid var(--color-rule); background: var(--color-chrome); padding: 6px; display: flex; flex-direction: column; gap: 4px; }
 .exp-preview img { display: block; width: 100%; height: auto; background: var(--color-paper); border: 1px solid var(--color-rule); }
 .exp-preview-cap { color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
+.exp-checks { display: flex; gap: 16px; }

@@ -4,6 +4,7 @@
  * the canvas stays within browser limits; the real dpi used is returned.
  */
 import { setPngDpi } from '@/export/pngDpi';
+import { C } from '@/export/colors';
 
 const MM_PER_INCH = 25.4;
 const MAX_SIDE_PX = 16000;
@@ -42,7 +43,7 @@ export async function svgToPng(svg: string, widthMm: number, heightMm: number, d
     canvas.height = heightPx;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas not available');
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = C.paper;
     ctx.fillRect(0, 0, widthPx, heightPx);
     ctx.drawImage(img, 0, 0, widthPx, heightPx);
     const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'));

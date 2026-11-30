@@ -72,4 +72,9 @@ test('optimiser runs, shows a heuristic disclaimer, applies a candidate and undo
   await page.keyboard.press('Control+z');
   await expect(posX).toHaveValue(x0);
   await expect(posY).toHaveValue(y0);
+  // QA fix: after undo the result matches the project again, so it is usable without re-running.
+  await expect(page.getByTestId('opt-apply')).toBeEnabled();
+  // QA fix: changing a run setting clears the old result.
+  await page.getByTestId('opt-rot-90').click();
+  await expect(page.getByTestId('opt-results')).toHaveCount(0);
 });

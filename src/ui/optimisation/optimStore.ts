@@ -94,14 +94,15 @@ export const useOptimStore = create<OptimState>((set, get) => ({
     const roomId = project && componentId ? defaultRoomFor(project, componentId) : null;
     set({ componentId, roomId, result: null, resultProject: null, error: null, previewIndex: null, selectedIndex: null });
   },
-  setRoom: (roomId) => set({ roomId }),
-  setStep: (stepMm) => set({ stepMm }),
+  setRoom: (roomId) => set({ roomId, result: null, resultProject: null, previewIndex: null, selectedIndex: null }),
+  setStep: (stepMm) => set({ stepMm, result: null, resultProject: null, previewIndex: null, selectedIndex: null }),
   toggleRotation: (deg) => set((s) => ({
+    result: null, resultProject: null, previewIndex: null, selectedIndex: null,
     rotationsDeg: s.rotationsDeg.includes(deg) ? s.rotationsDeg.filter((r) => r !== deg) : [...s.rotationsDeg, deg].sort((a, b) => a - b),
   })),
-  setWeight: (key, value) => set((s) => ({ weights: { ...s.weights, [key]: value } })),
-  resetWeights: () => set({ weights: { ...DEFAULT_PLACEMENT_WEIGHTS } }),
-  setMaxResults: (maxResults) => set({ maxResults }),
+  setWeight: (key, value) => set((s) => ({ weights: { ...s.weights, [key]: value }, result: null, resultProject: null, previewIndex: null, selectedIndex: null })),
+  resetWeights: () => set({ weights: { ...DEFAULT_PLACEMENT_WEIGHTS }, result: null, resultProject: null, previewIndex: null, selectedIndex: null }),
+  setMaxResults: (maxResults) => set({ maxResults, result: null, resultProject: null, previewIndex: null, selectedIndex: null }),
 
   run: () => {
     const project = useProjectStore.getState().project;
@@ -164,4 +165,24 @@ export function openOptimiser(componentId?: string): void {
   const pick = (componentId && ids.has(componentId) ? componentId : null) ?? selected ?? keep ?? eligible[0]?.id ?? null;
   if (pick !== s.componentId || !s.roomId) s.setComponent(pick);
   useOptimStore.setState({ open: true });
+}
+
+/**
+ * Layout fingerprint of the data a placement run reads. Compared instead of object identity so
+ * undoing an applied suggestion (which restores equal but new objects) makes the result fresh again.
+ */
+const fingerprints = new WeakMap<Project, string>();
+function layoutFingerprint(p: Project): string {
+  let f = fingerprints.get(p);
+  if (f === undefined) {
+    f = JSON.stringify([p.elements, p.componentDefinitions, p.alternatives, p.activeAlternativeId, p.layers]);
+    fingerprints.set(p, f);
+  }
+  return f;
+}
+
+/** True when the project changed (in anything the run reads) since the result was computed. */
+export function isResultStale(resultProject: Project | null, project: Project | null): boolean {
+  if (!resultProject || !project) return true;
+  return resultProject !== project && layoutFingerprint(resultProject) !== layoutFingerprint(project);
 }
