@@ -4,7 +4,7 @@
  * Pure: takes a project + options, returns a string.
  */
 import type { ComponentElement, Element, OpeningElement, Project, RoomElement, Vec2, WallElement } from '@/domain/schema';
-import { area, boundingBox, centroid, componentFootprint, pointInPolygon, portWorld, rectanglePolygon, type BBox } from '@/geometry';
+import { area, boundingBox, centroid, componentFootprint, pointInPolygon, portWorld, rectanglePolygon, wallJointFills, type BBox } from '@/geometry';
 import { isElementVisible } from '@/commands/visibility';
 import { elementShape, componentSize, dimensionGeom, doorGeom, wallPieces } from '@/render2d/shapes';
 import type { Issue, IssueSeverity } from '@/analysis/types';
@@ -245,6 +245,11 @@ export function buildPlanSheet(project: Project, opts: PlanSvgOptions): PlanShee
     const demolish = wall.phase === 'demolish';
     for (const piece of wallPieces(wall, openingsByWall.get(wall.id) ?? [])) {
       out.push(`<polygon points="${poly(t, piece)}" fill="${demolish ? C.danger : ps.stroke}" fill-opacity="${demolish ? 0.18 : 1}" stroke="${ps.stroke}" stroke-width="0.12"${dashAttr(ps.dash)}/>`);
+    }
+  }
+  for (const phase of ['existing', 'proposed'] as const) {
+    for (const j of wallJointFills(walls.filter((w) => w.phase === phase))) {
+      out.push(`<polygon points="${poly(t, j.polygon)}" fill="${phaseLook(phase, C.building).stroke}"/>`);
     }
   }
   for (const o of openings) {

@@ -29,6 +29,9 @@ import { useToolPrompt } from './tools/promptStore';
 import { HELP_KEYS, isHelpCommand } from './tools/draw/help';
 import { moveReference, snappedMoveDelta } from './moveSnap';
 import { Grid } from './Grid';
+import { wallJointFills } from '@/geometry';
+import { labelObstacles, roomLabelPoint } from './labels';
+import { phaseStyle } from './drawStyle';
 import {
   ComponentView, DimensionView, ObstacleView, OpeningView, ReferenceImageView, RoomView, RouteView, WallView,
 } from './ElementViews';
@@ -122,11 +125,19 @@ const ElementLayers = memo(function ElementLayers({ els, openingsByWall, hostWal
   const project = useProjectStore((s) => s.project);
   if (!project) return null;
   const of = <K extends Element['type']>(type: K) => els.filter((e): e is Extract<Element, { type: K }> => e.type === type);
+  const footprints = labelObstacles(els, project.componentDefinitions);
   return (
     <>
       {of('reference-image').map((e) => <ReferenceImageView key={e.id} el={e} asset={project.assets[e.assetId]} />)}
-      {of('room').map((e) => <RoomView key={e.id} el={e} />)}
+      {of('room').map((e) => {
+        const at = roomLabelPoint(e.outline, footprints);
+        return <RoomView key={e.id} el={e} labelX={at.x} labelY={at.y} />;
+      })}
       {of('wall').map((e) => <WallView key={e.id} el={e} openings={openingsByWall.get(e.id) ?? EMPTY} />)}
+      {(['existing', 'proposed'] as const).flatMap((phase) => wallJointFills(of('wall').filter((w) => w.phase === phase)).map((j, i) => (
+        <polygon key={`${phase}:${j.wallId}:${i}`} points={j.polygon.map((p) => `${p.x},${p.y}`).join(' ')} pointerEvents="none"
+          fill={phaseStyle(phase, 'var(--color-draw-building)').stroke} stroke={phaseStyle(phase, 'var(--color-draw-building)').stroke} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      )))}
       {of('opening').map((e) => {
         const host = hostWalls[e.hostWallId] as WallElement | undefined;
         return host?.type === 'wall' ? <OpeningView key={e.id} el={e} host={host} /> : null;

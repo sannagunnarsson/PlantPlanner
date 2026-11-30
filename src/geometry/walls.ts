@@ -66,6 +66,37 @@ export function wallFaceCorners(walls: ReadonlyArray<WallGeom & { id: string }>)
   return out;
 }
 
+/**
+ * Drawing-only fills for the outer notch left where two butt-ended walls meet at an angle:
+ * [joint, face corner of a, mitred corner, face corner of b].
+ */
+export function wallJointFills(walls: ReadonlyArray<WallGeom & { id: string }>): Array<{ polygon: Vec2[]; wallId: string }> {
+  const joints = new Map<string, Array<{ id: string; p: Vec2; dir: Vec2; half: number }>>();
+  for (const w of walls) {
+    if (wallLength(w) <= EPS) continue;
+    const d = wallDirection(w);
+    for (const [p, dir] of [[w.start, d], [w.end, scale(d, -1)]] as const) {
+      const key = `${Math.round(p.x * 100)}:${Math.round(p.y * 100)}`;
+      joints.set(key, [...(joints.get(key) ?? []), { id: w.id, p, dir, half: w.thicknessMm / 2 }]);
+    }
+  }
+  const out: Array<{ polygon: Vec2[]; wallId: string }> = [];
+  for (const ends of joints.values()) {
+    if (ends.length < 2) continue;
+    ends.sort((a, b) => angleDeg(a.dir) - angleDeg(b.dir));
+    ends.forEach((a, i) => {
+      const b = ends[(i + 1) % ends.length]!;
+      const cross = a.dir.x * b.dir.y - a.dir.y * b.dir.x;
+      if (cross >= -1e-6) return; // only the reflex (outer) side of a corner has a notch
+      const along = (b.half + a.half * dot(a.dir, b.dir)) / cross;
+      const off = add(scale(a.dir, along), scale(perp(a.dir), a.half));
+      if (Math.hypot(off.x, off.y) > 4 * Math.max(a.half, b.half)) return;
+      out.push({ wallId: a.id, polygon: [a.p, add(a.p, scale(perp(a.dir), a.half)), add(a.p, off), sub(b.p, scale(perp(b.dir), b.half))] });
+    });
+  }
+  return out;
+}
+
 export interface OpeningWorld {
   center: Vec2;
   /** Centreline point at the opening's start (towards wall start). */

@@ -8,7 +8,7 @@ import type {
   Asset, ComponentDefinition, ComponentElement, DimensionElement, ObstacleElement, OpeningElement, ReferenceImageElement,
   RoomElement, RouteElement, WallElement, Vec2,
 } from '@/domain/schema';
-import { angleDeg, area, boundingBox, centroid, componentFootprint, componentTransform, normalizeAngleDeg, openingWorld, portWorld, zoneWorldPolygon, perp, scale as vscale, add } from '@/geometry';
+import { angleDeg, area, boundingBox, componentFootprint, componentTransform, normalizeAngleDeg, openingWorld, portWorld, zoneWorldPolygon, perp, scale as vscale, add } from '@/geometry';
 import { formatNumber, t } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
@@ -116,12 +116,12 @@ const ROOM_FILL: Record<RoomElement['roomKind'], { color: string; opacity: numbe
   outdoor: { color: 'var(--color-ok)', opacity: 0.07 },
 };
 
-export const RoomView = memo(function RoomView({ el }: { el: RoomElement }) {
+export const RoomView = memo(function RoomView({ el, labelX, labelY }: { el: RoomElement; labelX: number; labelY: number }) {
   const lang = useLang();
   const f = ROOM_FILL[el.roomKind];
   const ps = phaseStyle(el.phase, 'var(--color-ink-3)', false);
   const culvert = el.roomKind === 'culvert';
-  const c = centroid(el.outline);
+  const c = { x: labelX, y: labelY };
   const m2 = area(el.outline) / 1e6;
   const bb = boundingBox(el.outline);
   const wMm = bb.maxX - bb.minX;
