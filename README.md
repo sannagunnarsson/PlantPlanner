@@ -4,6 +4,8 @@ Browser-based CAD and engineering workspace for industrial plant layouts. The fi
 
 The built-in demo project and all demo component data are fictional (`isDemo: true`). They are not a real building and not manufacturer data. Results are estimates, not an approval or a compliance check.
 
+Live app: https://sannagunnarsson.github.io/PlantPlanner/ (deployed from `main` by GitHub Actions). Your projects stay in your own browser.
+
 ## Run
 
 Requires Node.js and npm.
@@ -18,7 +20,7 @@ Requires Node.js and npm.
 
 The UI is Swedish by default (switch under Visa > Språk or Hjälp). Menu names below are Swedish, with English in brackets.
 
-1. Arkiv > Ladda demoprojekt (File > Load demo project), or Arkiv > Nytt projekt... (New project).
+1. Arkiv > Ladda demoprojekt (File > Load demo project) or Arkiv > Öppna exempel: enkelt pannrum (a small fictional example, opened as a new copy), or Arkiv > Nytt projekt... (New project).
 2. Optionally Arkiv > Importera underlag (bild/PDF)... (Import reference) and Verktyg > Kalibrera (Tools > Calibrate) to set scale.
 3. Draw the building with Rita (Draw): Vägg, Rum, Öppning, Hinder (wall, room, opening, obstacle). Lock existing elements under Ändra (Modify).
 4. Place components from the Bibliotek tab (Library); edit types there. Use the Alternativ picker in the toolbar to work per design alternative ("Alla (jämför)" shows all).
@@ -27,7 +29,8 @@ The UI is Swedish by default (switch under Visa > Språk or Hjälp). Menu names 
 7. Analys > Energi och ekonomi (Energy and economics): enter inputs with sources, compare alternatives (energy, fuel, storage autonomy, NPV/LCOH/payback, sensitivity, trace).
 8. Analys > Föreslå placering... (Suggest placement): ranked heuristic placements for a component in a room.
 9. Visa (View) toggles 2D, 3D and split views.
-10. Arkiv > Spara / Spara version... (Save / Save version) for IndexedDB (autosave runs 2 s after changes). Arkiv > Exportera ritning och data: plan drawing (SVG/PNG), schedules (CSV), report (print or save as PDF).
+10. Edit directly on the canvas: select an object and drag its handles, or type exact values in Egenskaper (Properties). In the project tree: double-click zooms, F2 renames, right-click opens the menu, Delete warns about dependent objects.
+11. Arkiv > Spara / Spara version... (Save / Save version) for IndexedDB (autosave runs 2 s after changes). Arkiv > Exportera ritning och data: plan drawing (SVG/PNG), schedules (CSV), report (print or save as PDF).
 
 Command line (bottom panel): type `hjälp` for the available commands.
 
@@ -36,7 +39,7 @@ Command line (bottom panel): type `hjälp` for the available commands.
 - Heuristic placement only; route lengths are estimates and routes are not re-routed.
 - Geometry checks only; no code or standards compliance. Some requirements are marked "unverified".
 - Monthly energy model with constant efficiency; it cannot show peak shortfalls.
-- Wall endpoints are not linked; there is no constraint solver.
+- Walls that share an end point follow each other when an end is edited; there is no general constraint solver. T-joints are not linked.
 - 3D: perspective camera only, section cuts are not true capping.
 - Export: PDF is produced through the browser's print dialog; real print output and PNG rendering are not covered by automated tests.
 

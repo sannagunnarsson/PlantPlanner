@@ -24,7 +24,7 @@
 
 ## Milestone 2 – Precision 2D CAD (DONE, QA-approved 2026-11-29, 2 rounds)
 - Modify (CAD agent B): `src/commands/modify.ts` (rotate/copy/mirror/offset/trim/extend/align/distribute/resize/group; `expandGroups(project, ids)` for click-selects-group, `selectionBounds`), tools in `src/render2d/tools/modify/` (move/copy/rotate/mirror/offset/trim/extend/align; ghost previews = real command run on a throw-away Immer copy), shared menu/context/command-line actions in `src/ui/modifyActions.ts`. Unit tests: commands/modify.test.ts + tools/modify/tools.test.ts.
-- Modify limits: components cannot be resized per instance (size comes from the definition); reference images cannot be mirrored; trim/extend only for walls; offset only walls/rooms; openings are copied/mirrored only with their host wall; trimming deletes openings that no longer fit.
+- Modify limits: reference images cannot be mirrored; trim/extend only for walls; offset only walls/rooms; openings are copied/mirrored only with their host wall; trimming deletes openings that no longer fit.
 - Modify browser-checked (viewport integration present): Rotate 90 (menu), copy/mirror(keep)/rotate via command line + clicks, undo; e2e/m2-modify.spec.ts (3 tests). Not browser-tested: offset/trim/extend/align tools and ghost previews by eye.
 - Measure/dimension/calibrate (agent C): tools in src/render2d/tools/measure (registered), import in src/import (PNG/JPEG/WebP/PDF p.1 via pdfjs-dist, 25 MB cap, 200 dpi, 8000 px cap), ReferenceImageProps.tsx. Pure logic unit-tested; not browser-verified until viewport wiring lands. Linear dimension only (angular/radial are measure-only, not stored).
 - Drawing + tool host (CAD agent A): viewport hosts the InteractiveTool contract (snapped/ortho ToolPoint, Shift toggles ortho, keys Enter/Esc/Backspace/Tab/Space via window capture, right-click = Enter, command-line input via registerCommandHandler, prompt in `tools/promptStore.ts` shown on canvas + command line, dynamic length/angle readout, isolate honoured). Tools in `src/render2d/tools/draw/` (wall, room, opening, obstacle, component) + `hjälp` command. Library click places components.
@@ -37,7 +37,7 @@
 - 3D: perspective camera only (Top view shows perspective), no wall corner joins, doors drawn as translucent panes, dimensions/reference images not in 3D, section settings not saved; issue markers in 2D are not clickable.
 - Route obstacle check evaluates one opening at a time (a pipe through two adjacent openings is not merged); issue rows without a location select but do not zoom.
 - Route network must be chosen (keyword, port or System menu) before the first free point.
-- Wall endpoints are not linked: editing one wall does not move connected walls (no join/corner clean-up).
+- Only walls sharing an end point follow each other; T-joints are not linked and get no face-corner snap.
 - Modify coordinates are rounded to 0.001 mm, so distribute gaps are equal only to that precision.
 - Component/room labels are hidden when estimated text width (0.6 x font px x chars) exceeds the footprint's screen width; this is an estimate, not measured text, and labels of overlapping elements (e.g. room name under a component) can still collide.
 - Locked-element notices for Delete reuse `canvas.locked`/`canvas.lockedSome` (wording generalised to "cannot be changed").
@@ -97,3 +97,10 @@
 - Optimiser panel covers much of the canvas below ~1200 px width.
 - Cross-module imports listed in docs/ARCHITECTURE.md ("Known deviations") are not refactored.
 - Not verified by automation: real printing/PDF, PNG rasterisation, opening CSV in Excel, English UI walkthrough.
+
+## Publication, CAD editing and usability iteration (2026-12-01)
+- Published: https://github.com/sannagunnarsson/PlantPlanner, live at https://sannagunnarsson.github.io/PlantPlanner/ (baseline tag `v0.7.0-baseline`). CI runs typecheck, unit tests and build; Playwright is run locally only. There is no lint script.
+- Added: canvas handles for all editable objects, per-instance component size, tree menu/rename/duplicate/zoom, dependency-aware deletion, safe demo/example loading, example project, empty-canvas guidance, Ctrl/Cmd+A.
+- QA cycle 1: `e2e/usability-scenario.spec.ts` builds the example through the UI (screenshots in `docs/screenshots`). QA cycle 2: `e2e/grips-coverage.spec.ts` with mutation check; 5 bugs found and fixed (Ctrl+A, CSV size of resized components, resized cylinders drawn as circles, hidden selection after undoing an alternative switch, Delete on that hidden element).
+- Limits: at 1024 px with both side panels open the canvas is narrow (toggle the left panel with Ctrl/Cmd+B); when zoomed far out the 100 mm snap cap makes object snaps hard to hit; attached routes follow a component resize on commit, not during the drag; toolbar/menu Undo during a draft undoes the project.
+- Not verified: 3D rendering of resized components by eye (scene model only), export dialog file for resized components, Windows/Linux, dark theme, touch. m2-draw self-intersection failed once; 100 repeats passed, cause unknown.
