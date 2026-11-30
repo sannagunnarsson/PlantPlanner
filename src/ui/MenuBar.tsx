@@ -7,6 +7,7 @@ import { setHidden, setLocked } from '@/commands/elements';
 import { deleteSelection } from './selectionActions';
 import { useShellStore } from './shellStore';
 import { useEconStore } from './engineering/econStore';
+import { openOptimiser } from '@/ui/optimisation/optimStore';
 import { TOOLS, mod, requestTool, isToolImplemented, plannedMilestoneOf } from './tools';
 import { openReferenceImagePicker } from '@/import/referenceImage';
 import { alignSelection, distributeSelection, groupSelection, rotateSelectionBy, selectionHasGroup, toggleIsolate, ungroupSelection } from './modifyActions';
@@ -14,6 +15,7 @@ import { ALIGN_MODES } from '@/commands/modify';
 import { visibleElements } from '@/commands/visibility';
 import type { ToolId } from '@/store/uiStore';
 import { runCommand, zoomBy, zoomExtents } from './commandLine';
+import { openExportDialog } from '@/ui/export';
 import { presetRouteNetwork } from '@/render2d/tools/route';
 import type { NetworkKind } from '@/domain/schema';
 import { exportCurrent, pickAndImport, loadDemo, saveNow } from '@/app/projectSession';
@@ -69,6 +71,11 @@ function useMenus(): Menu[] {
         { label: t('shell.file.duplicate'), disabled: !has, onSelect: () => shell.openDialog('duplicate') },
         'sep',
         { label: t('shell.file.export'), disabled: !has, onSelect: exportCurrent },
+        {
+          label: t('shell.file.exportAs'), disabled: !has,
+          children: ([['svg', 'shell.file.exportSvg'], ['png', 'shell.file.exportPng'], ['csv', 'shell.file.exportCsv'], ['report', 'shell.file.exportReport']] as const)
+            .map(([k, key]): Item => ({ label: t(key), onSelect: () => openExportDialog(k) })),
+        },
         { label: t('shell.file.import'), onSelect: () => pickAndImport() },
         { label: t('shell.file.importReference'), disabled: !has, onSelect: () => void openReferenceImagePicker() },
         'sep',
@@ -171,7 +178,7 @@ function useMenus(): Menu[] {
     },
     {
       id: 'analyze', label: t('shell.menu.analyze'),
-      items: [{ label: t('shell.analyze.check'), disabled: !has, onSelect: () => { ui.setPanels({ bottom: true }); ui.setBottomTab('issues'); } }, { label: t('econ.menu'), disabled: !has, onSelect: () => useEconStore.getState().openSheet() }],
+      items: [{ label: t('shell.analyze.check'), disabled: !has, onSelect: () => { ui.setPanels({ bottom: true }); ui.setBottomTab('issues'); } }, { label: t('econ.menu'), disabled: !has, onSelect: () => useEconStore.getState().openSheet() }, { label: t('shell.analyze.placement'), disabled: !has, onSelect: () => openOptimiser() }],
     },
     {
       id: 'tools', label: t('shell.menu.tools'),
@@ -182,8 +189,6 @@ function useMenus(): Menu[] {
         { label: t('shell.snap'), shortcut: 'F3', checked: ui.snap.enabled, onSelect: () => ui.setSnap({ enabled: !ui.snap.enabled }) },
         { label: t('shell.grid'), checked: ui.snap.grid, onSelect: () => ui.setSnap({ grid: !ui.snap.grid }) },
         { label: t('shell.ortho'), shortcut: 'F8', checked: ui.snap.ortho, onSelect: () => ui.setSnap({ ortho: !ui.snap.ortho }) },
-        'sep',
-        planned(t('shell.tools.export')),
       ],
     },
     {

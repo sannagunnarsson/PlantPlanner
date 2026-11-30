@@ -1,0 +1,16 @@
+/* Export dialog. Tokens only. */
+.exp-dialog { width: 560px; }
+.exp-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--color-rule); margin: -12px -12px 0; padding: 4px 8px 0; background: var(--color-chrome); }
+.exp-tab { height: 26px; padding: 0 10px; border: 1px solid transparent; border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: transparent; cursor: pointer; }
+.exp-tab:hover { background: var(--color-chrome-2); }
+.exp-tab[aria-selected='true'] { background: var(--color-paper); border-color: var(--color-rule); color: var(--color-accent); font-weight: 600; margin-bottom: -1px; }
+.exp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; align-items: end; }
+.exp-wide { grid-column: 1 / -1; }
+.exp-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.exp-label { color: var(--color-ink-2); }
+.exp-check { display: flex; align-items: center; gap: 6px; }
+.exp-hint { color: var(--color-ink-2); margin: 0; }
+.exp-error { color: var(--color-danger); margin: 0; }
+.exp-preview { border: 1px solid var(--color-rule); background: var(--color-chrome); padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.exp-preview img { display: block; width: 100%; height: auto; background: var(--color-paper); border: 1px solid var(--color-rule); }
+.exp-preview-cap { color: var(--color-ink-2); font-variant-numeric: tabular-nums; }

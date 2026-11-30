@@ -1,0 +1,43 @@
+/* Placement optimiser panel (Milestone 6). Tokens only; every class is prefixed .pp-opt-. */
+.pp-opt-panel { position: fixed; z-index: 39; display: flex; flex-direction: column; background: var(--color-paper); border-left: 1px solid var(--color-rule-strong); box-shadow: -2px 0 10px color-mix(in srgb, var(--color-ink) 12%, transparent); font-size: var(--text-sm); color: var(--color-ink); }
+.pp-opt-panel button, .pp-opt-panel input, .pp-opt-panel select { font: inherit; color: inherit; }
+.pp-opt-head { flex: none; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 12px; background: var(--color-chrome); border-bottom: 1px solid var(--color-rule); }
+.pp-opt-title { font-weight: 600; flex: 1; }
+.pp-opt-banner { flex: none; display: flex; align-items: flex-start; gap: 6px; padding: 4px 12px; background: color-mix(in srgb, var(--color-warn) 12%, var(--color-paper)); border-bottom: 1px solid color-mix(in srgb, var(--color-warn) 40%, var(--color-paper)); font-weight: 500; line-height: 1.4; }
+.pp-opt-banner svg { color: var(--color-warn); flex: none; margin-top: 2px; }
+.pp-opt-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 20px; }
+.pp-opt-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 6px; min-height: 26px; }
+.pp-opt-label { color: var(--color-ink-2); }
+.pp-opt-sel, .pp-opt-in { height: 22px; width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid var(--color-rule-strong); border-radius: var(--radius-sm); background: var(--color-paper); padding: 0 4px; }
+.pp-opt-in { text-align: right; font-variant-numeric: tabular-nums; }
+.pp-opt-in.is-invalid { border-color: var(--color-danger); }
+.pp-opt-unitwrap { display: flex; align-items: center; gap: 4px; }
+.pp-opt-unitwrap .pp-opt-in { width: 80px; }
+.pp-opt-unit { color: var(--color-ink-3); }
+.pp-opt-rots { display: flex; gap: 10px; flex-wrap: wrap; }
+.pp-opt-check { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.pp-opt-check input { margin: 0; }
+.pp-opt-details { margin: 6px 0; border-top: 1px solid var(--color-rule); border-bottom: 1px solid var(--color-rule); }
+.pp-opt-details > summary { cursor: pointer; padding: 4px 0; font-weight: 500; }
+.pp-opt-wrow { display: grid; grid-template-columns: minmax(0, 1fr) 70px 24px; align-items: center; gap: 6px; min-height: 24px; border-bottom: 1px solid var(--color-draw-grid); }
+.pp-opt-wrow:last-of-type { border-bottom: 0; }
+.pp-opt-hint { margin: 4px 0; color: var(--color-ink-2); font-size: var(--text-xs); line-height: 1.45; }
+.pp-opt-actions { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.pp-opt-progress { flex: 1; min-width: 120px; display: flex; flex-direction: column; gap: 2px; color: var(--color-ink-2); font-size: var(--text-xs); }
+.pp-opt-bar { height: 4px; background: var(--color-chrome-2); border-radius: var(--radius-sm); overflow: hidden; }
+.pp-opt-bar > span { display: block; height: 100%; background: var(--color-accent); }
+.pp-opt-error { color: var(--color-danger); margin: 6px 0; }
+.pp-opt-stale { margin: 6px 0; padding: 4px 8px; border-left: 2px solid var(--color-warn); background: color-mix(in srgb, var(--color-warn) 8%, var(--color-paper)); }
+.pp-opt-h { margin: 12px 0 4px; font-weight: 600; }
+.pp-opt-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.pp-opt-table th, .pp-opt-table td { padding: 1px 5px; height: 20px; border-bottom: 1px solid var(--color-draw-grid); text-align: left; white-space: nowrap; }
+.pp-opt-table thead th { font-weight: 500; color: var(--color-ink-2); background: var(--color-chrome); border-bottom: 1px solid var(--color-rule); position: sticky; top: 0; }
+.pp-opt-table .is-num { text-align: right; }
+.pp-opt-table .is-notes { white-space: normal; color: var(--color-ink-2); font-size: var(--text-xs); }
+.pp-opt-table tbody tr.is-row { cursor: pointer; }
+.pp-opt-table tbody tr.is-row:hover { background: var(--color-chrome); }
+.pp-opt-table tbody tr.is-selected { background: var(--color-accent-soft); }
+.pp-opt-table tbody tr.is-current td { color: var(--color-ink-2); font-style: italic; }
+.pp-opt-warn { color: var(--color-warn); }
+.pp-opt-detail { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--color-rule); }
+.pp-opt-detail .pp-opt-table tfoot td { font-weight: 600; border-bottom: 0; }
