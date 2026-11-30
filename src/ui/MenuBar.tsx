@@ -4,7 +4,7 @@ import { useT } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
 import { setHidden, setLocked } from '@/commands/elements';
-import { deleteSelection } from './selectionActions';
+import { deleteSelection, duplicateSelection, redoWithLog, undoWithLog, zoomToSelection } from './selectionActions';
 import { useShellStore } from './shellStore';
 import { useEconStore } from './engineering/econStore';
 import { openOptimiser } from '@/ui/optimisation/optimStore';
@@ -85,13 +85,14 @@ function useMenus(): Menu[] {
     {
       id: 'edit', label: t('shell.menu.edit'),
       items: [
-        { label: t('shell.edit.undo'), shortcut: `${mod}Z`, disabled: !proj.undoStack.length, onSelect: proj.undo },
-        { label: t('shell.edit.redo'), shortcut: `${mod}Shift+Z`, disabled: !proj.redoStack.length, onSelect: proj.redo },
+        { label: t('shell.edit.undo'), shortcut: `${mod}Z`, disabled: !proj.undoStack.length, onSelect: undoWithLog },
+        { label: t('shell.edit.redo'), shortcut: `${mod}Shift+Z`, disabled: !proj.redoStack.length, onSelect: redoWithLog },
         'sep',
         {
           label: t('shell.edit.delete'), shortcut: 'Del', disabled: !sel.length,
           onSelect: () => deleteSelection(),
         },
+        { label: t('shell.edit.duplicate'), shortcut: `${mod}D`, disabled: !sel.length, onSelect: () => void duplicateSelection() },
         {
           label: t('shell.edit.selectAll'), disabled: !has,
           onSelect: () => ui.select(proj.project ? visibleElements(proj.project).map((e) => e.id) : []),
@@ -112,7 +113,8 @@ function useMenus(): Menu[] {
         'sep',
         { label: t('shell.view.zoomIn'), onSelect: () => zoomBy(1.25) },
         { label: t('shell.view.zoomOut'), onSelect: () => zoomBy(0.8) },
-        { label: t('shell.view.zoomExtents'), disabled: !has, onSelect: () => void zoomExtents() },
+        { label: t('shell.view.zoomExtents'), shortcut: `Home / ${mod}0`, disabled: !has, onSelect: () => void zoomExtents() },
+        { label: t('shell.view.zoomSelection'), shortcut: 'Shift+Home / Z', disabled: !sel.length, onSelect: () => void zoomToSelection() },
         'sep',
         { label: `${t('shell.view.language')}: ${t('shell.help.swedish')}`, checked: ui.language === 'sv', onSelect: () => ui.setLanguage('sv') },
         { label: `${t('shell.view.language')}: ${t('shell.help.english')}`, checked: ui.language === 'en', onSelect: () => ui.setLanguage('en') },

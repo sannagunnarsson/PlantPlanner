@@ -11,7 +11,7 @@ import { t } from '@/i18n';
 import { useShellStore } from './shellStore';
 import { scaleToRatio } from './format';
 import { isToolImplemented, plannedToolText } from './tools';
-import { deleteSelection } from './selectionActions';
+import { deleteSelection, zoomToSelection } from './selectionActions';
 
 export interface CommandContext {
   /** Write an output line to the command log. */
@@ -94,6 +94,7 @@ const builtin: CommandHandler = (input, ctx) => {
       const arg = rest[0] ?? 'e';
       if (arg === 'in' || arg === '+') zoomBy(1.25);
       else if (arg === 'out' || arg === 'ut' || arg === '-') zoomBy(0.8);
+      else if (arg === 's' || arg === 'sel' || arg === 'markering' || arg === 'o') { if (!ui.selection.length || !zoomToSelection()) { ctx.print(t('shell.cmd.nothing')); return true; } }
       else if (!zoomExtents()) { ctx.print(t('shell.cmd.nothing')); return true; }
       ctx.print(t('shell.cmd.zoom', { n: scaleToRatio(useUiStore.getState().camera.scale).toLocaleString(ui.language === 'sv' ? 'sv-SE' : 'en-GB') }));
       return true;
@@ -108,9 +109,9 @@ const builtin: CommandHandler = (input, ctx) => {
     }
     case 'delete': case 'del': case 'erase': case 'radera': case 'ta': {
       if (!ui.selection.length) { ctx.print(t('shell.cmd.nothing')); return true; }
-      const before = useProjectStore.getState().undoStack.length;
-      deleteSelection();
-      if (useProjectStore.getState().undoStack.length > before) ctx.print(t('shell.cmd.deleted'));
+      const outcome = deleteSelection();
+      if (outcome === 'deleted') ctx.print(t('shell.cmd.deleted'));
+      else if (outcome === 'pending') ctx.print(t('shell.del.title'));
       else ctx.print(t('canvas.locked'));
       return true;
     }

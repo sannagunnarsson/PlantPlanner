@@ -18,6 +18,7 @@ const rows: Array<[string, string, string]> = [
   ['cmd.add.many', 'Lägg till {n} objekt', 'Add {n} objects'],
   ['cmd.delete.one', 'Ta bort 1 objekt', 'Delete 1 object'],
   ['cmd.delete.many', 'Ta bort {n} objekt', 'Delete {n} objects'],
+  ['cmd.duplicate', 'Duplicera {n} objekt', 'Duplicate {n} objects'],
   ['cmd.move.one', 'Flytta 1 objekt', 'Move 1 object'],
   ['cmd.move.many', 'Flytta {n} objekt', 'Move {n} objects'],
   ['cmd.editProps', 'Redigera egenskaper', 'Edit properties'],

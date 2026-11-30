@@ -1,6 +1,6 @@
 import { StorageSection } from './storage/StorageSection';
 import { ReferenceImageProps } from '@/import/ReferenceImageProps';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useContext, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Minus, Plus } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
@@ -15,6 +15,7 @@ import { fmtMm } from './format';
 import { patchElements } from './layerCommands';
 import { layerName } from './layerNames';
 import { RouteProps } from './props/RouteProps';
+import { FieldScope, NumInput } from './props/NumInput';
 
 type T = (k: string, v?: Record<string, string | number>) => string;
 
@@ -52,11 +53,12 @@ function Group({ title, children, defaultOpen = true }: { title: string; childre
   );
 }
 
-function Prop({ label, children }: { label: string; children: ReactNode }) {
+function Prop({ label, children, error }: { label: string; children: ReactNode; error?: string | null }) {
   return (
     <div className="pp-prop">
       <div className="pp-prop-label" title={label}>{label}</div>
       <div className="pp-prop-val">{children}</div>
+      {error && <div className="pp-prop-err" role="alert">{error}</div>}
     </div>
   );
 }
@@ -65,53 +67,40 @@ function ReadOnly({ label, value, unit }: { label: string; value: string; unit?:
   return <Prop label={label}><span className="pp-ro" style={{ flex: 1 }}>{value}</span>{unit && <span className="pp-unit">{unit}</span>}</Prop>;
 }
 
-/** Numeric field: commits on Enter/blur, Esc reverts. */
+/** Numeric field: shows the live value; Enter/blur commit, Esc reverts, invalid input shows an inline error (see NumInput). */
 function NumField({ label, value, unit, onCommit, disabled, decimals = 0, min }: {
   label: string; value: number; unit?: string; onCommit: (v: number) => void; disabled?: boolean; decimals?: number; min?: number;
 }) {
-  const fmt = (v: number) => String(Math.round(v * 10 ** decimals) / 10 ** decimals);
-  const [text, setText] = useState(fmt(value));
-  const [focused, setFocused] = useState(false);
-  useEffect(() => { if (!focused) setText(fmt(value)); }, [value, focused]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const commit = () => {
-    const n = Number(text.replace(',', '.').replace(/\s/g, ''));
-    if (!text.trim() || !isFinite(n) || (min !== undefined && n < min)) { setText(fmt(value)); return; }
-    // Compare at display precision so re-blurring a derived value (length, angle) never perturbs geometry.
-    if (fmt(n) !== fmt(value)) onCommit(n);
-    else setText(fmt(value));
-  };
+  const [err, setErr] = useState<string | null>(null);
   return (
-    <Prop label={label}>
-      <input
-        className="pp-input is-num" inputMode="decimal" aria-label={label} value={text} disabled={disabled}
-        onChange={(e) => setText(e.target.value)}
-        onFocus={(e) => { setFocused(true); e.currentTarget.select(); }}
-        onBlur={() => { setFocused(false); commit(); }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur(); // blur commits exactly once
-          else if (e.key === 'Escape') { e.stopPropagation(); setText(fmt(value)); e.currentTarget.blur(); }
-        }}
-      />
+    <Prop label={label} error={err}>
+      <NumInput label={label} value={value} decimals={decimals} min={min} disabled={disabled} onCommit={onCommit} onErrorChange={setErr} />
       {unit && <span className="pp-unit">{unit}</span>}
     </Prop>
   );
 }
 
-function TextField({ label, value, onCommit, disabled }: { label: string; value: string; onCommit: (v: string) => void; disabled?: boolean }) {
-  const [text, setText] = useState(value);
+function TextField({ label, value, onCommit, disabled, dataProp }: { label: string; value: string; onCommit: (v: string) => void; disabled?: boolean; dataProp?: string }) {
+  const scope = useContext(FieldScope);
+  const [draft, setDraft] = useState<{ scope: string; base: string; text: string } | null>(null);
   const [focused, setFocused] = useState(false);
-  useEffect(() => { if (!focused) setText(value); }, [value, focused]);
-  const commit = () => { if (text !== value) onCommit(text); };
+  const cancelled = useRef(false);
+  const live = draft && draft.scope === scope && (focused || draft.base === value) ? draft : null;
   return (
     <Prop label={label}>
       <input
-        className="pp-input" aria-label={label} value={text} disabled={disabled}
-        onChange={(e) => setText(e.target.value)} onFocus={() => setFocused(true)}
-        onBlur={() => { setFocused(false); commit(); }}
+        className="pp-input" aria-label={label} value={live ? live.text : value} disabled={disabled} data-prop={dataProp}
+        onChange={(e) => setDraft({ scope, base: value, text: e.target.value })}
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          setFocused(false);
+          if (cancelled.current) { cancelled.current = false; setDraft(null); return; }
+          if (live && live.text !== value) onCommit(live.text);
+          setDraft(null);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur(); // blur commits exactly once
-          else if (e.key === 'Escape') { e.stopPropagation(); setText(value); e.currentTarget.blur(); }
+          else if (e.key === 'Escape') { e.stopPropagation(); cancelled.current = true; setDraft(null); e.currentTarget.blur(); }
         }}
       />
     </Prop>
@@ -187,34 +176,15 @@ function AlternativeField({ project, els, disabled }: { project: Project; els: E
 
 /* ---------- room vertex table ---------- */
 
-function Cell({ value, onCommit, disabled, label }: { value: number; onCommit: (v: number) => void; disabled?: boolean; label: string }) {
-  const fmt = (v: number) => String(Math.round(v * 10) / 10);
-  const [text, setText] = useState(fmt(value));
-  const [focused, setFocused] = useState(false);
-  useEffect(() => { if (!focused) setText(fmt(value)); }, [value, focused]);
-  const commit = () => {
-    const n = Number(text.replace(',', '.').replace(/\s/g, ''));
-    if (!text.trim() || !isFinite(n)) { setText(fmt(value)); return; }
-    if (n !== value) onCommit(n); else setText(fmt(value));
-  };
-  return (
-    <input
-      className="pp-input is-num" inputMode="decimal" aria-label={label} value={text} disabled={disabled} style={{ minWidth: 0 }}
-      onChange={(e) => setText(e.target.value)}
-      onFocus={(e) => { setFocused(true); e.currentTarget.select(); }}
-      onBlur={() => { setFocused(false); commit(); }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
-        else if (e.key === 'Escape') { e.stopPropagation(); setText(fmt(value)); e.currentTarget.blur(); }
-      }}
-    />
-  );
+function Cell({ value, onCommit, disabled, label, onError }: { value: number; onCommit: (v: number) => void; disabled?: boolean; label: string; onError?: (m: string | null) => void }) {
+  return <NumInput bare label={label} value={value} decimals={1} disabled={disabled} onCommit={onCommit} onErrorChange={onError} />;
 }
 
 /** Editable vertex list. Edits that would leave fewer than 3 vertices or a self-intersecting outline are rejected. */
 function VertexTable({ outline, onChange, disabled }: { outline: Vec2[]; onChange: (o: Vec2[]) => void; disabled?: boolean }) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
+  const [cellError, setCellError] = useState<string | null>(null);
   const tryChange = (next: Vec2[]) => {
     const err = validateOutline(next);
     if (err) { setError(t(`mod.room.err.${err}`)); return; }
@@ -236,23 +206,23 @@ function VertexTable({ outline, onChange, disabled }: { outline: Vec2[]; onChang
         <span className="pp-unit">#</span><span className="pp-unit">X (mm)</span><span className="pp-unit">Y (mm)</span><span />
         {outline.map((p, i) => (
           <VertexRow key={i} i={i} p={p} disabled={disabled} canRemove={outline.length > 3}
-            onX={(v) => setPt(i, { x: v })} onY={(v) => setPt(i, { y: v })} onAdd={() => insertAfter(i)} onRemove={() => remove(i)} />
+            onX={(v) => setPt(i, { x: v })} onY={(v) => setPt(i, { y: v })} onAdd={() => insertAfter(i)} onRemove={() => remove(i)} onError={setCellError} />
         ))}
       </div>
-      {error && <div role="alert" style={{ color: 'var(--color-danger)', paddingTop: 4 }}>{error}</div>}
+      {(error ?? cellError) && <div role="alert" style={{ color: 'var(--color-danger)', paddingTop: 4 }}>{error ?? cellError}</div>}
     </div>
   );
 }
 
-function VertexRow({ i, p, disabled, canRemove, onX, onY, onAdd, onRemove }: {
-  i: number; p: Vec2; disabled?: boolean; canRemove: boolean; onX: (v: number) => void; onY: (v: number) => void; onAdd: () => void; onRemove: () => void;
+function VertexRow({ i, p, disabled, canRemove, onX, onY, onAdd, onRemove, onError }: {
+  i: number; p: Vec2; disabled?: boolean; canRemove: boolean; onX: (v: number) => void; onY: (v: number) => void; onAdd: () => void; onRemove: () => void; onError: (m: string | null) => void;
 }) {
   const t = useT();
   return (
     <>
       <span className="pp-unit">{i + 1}</span>
-      <Cell value={p.x} onCommit={onX} disabled={disabled} label={`${t('mod.prop.vertex')} ${i + 1} X`} />
-      <Cell value={p.y} onCommit={onY} disabled={disabled} label={`${t('mod.prop.vertex')} ${i + 1} Y`} />
+      <Cell value={p.x} onCommit={onX} disabled={disabled} onError={onError} label={`${t('mod.prop.vertex')} ${i + 1} X`} />
+      <Cell value={p.y} onCommit={onY} disabled={disabled} onError={onError} label={`${t('mod.prop.vertex')} ${i + 1} Y`} />
       <span style={{ display: 'inline-flex' }}>
         <button type="button" className="pp-btn pp-icon-btn" disabled={disabled} title={t('mod.prop.addVertex')} aria-label={`${t('mod.prop.addVertex')} ${i + 1}`} onClick={onAdd}><Plus size={12} /></button>
         <button type="button" className="pp-btn pp-icon-btn" disabled={disabled || !canRemove} title={t('mod.prop.removeVertex')} aria-label={`${t('mod.prop.removeVertex')} ${i + 1}`} onClick={onRemove}><Minus size={12} /></button>
@@ -325,7 +295,7 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
       geometry = (
         <>
           {sel(t('shell.f.openingKind'), 'openingKind', el.openingKind, 'shell.openingKind', ['door', 'window', 'opening', 'hatch'])}
-          {num(t('shell.f.offsetAlong'), el.offsetAlongMm, 'offsetAlongMm')}
+          {num(t('shell.f.offsetAlong'), el.offsetAlongMm, 'offsetAlongMm', { min: 0 })}
           {num(t('shell.f.width'), el.widthMm, 'widthMm', { min: 1 })}
           {num(t('shell.f.height'), el.heightMm, 'heightMm', { min: 1 })}
           {num(t('shell.f.sill'), el.sillHeightMm, 'sillHeightMm', { min: 0 })}
@@ -386,11 +356,12 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
   }
 
   return (
+    <FieldScope.Provider value={el.id}>
     <div>
       {!editable && <div className="pp-empty" style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-rule)' }}>{t('shell.props.lockedHint')}</div>}
       <Group title={t('shell.props.identity')}>
         <ReadOnly label={t('shell.f.type')} value={t(`shell.type.${el.type}`)} />
-        <TextField label={t('shell.f.name')} value={el.name} disabled={!editable} onCommit={(v) => set({ name: v })} />
+        <TextField label={t('shell.f.name')} value={el.name} disabled={!editable} dataProp="name" onCommit={(v) => set({ name: v })} />
         <SelectField label={t('shell.f.level')} value={el.levelId} disabled={!editable} onCommit={(v) => set({ levelId: v })} options={project.levels.map((l) => [l.id, l.name])} />
         <SelectField label={t('shell.f.layer')} value={el.layerId} disabled={!editable} onCommit={(v) => set({ layerId: v })} options={project.layers.map((l) => [l.id, layerName(l, t)])} />
         <AlternativeField project={project} els={[el]} disabled={!editable} />
@@ -407,6 +378,7 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
         <TextField label={t('shell.f.notes')} value={el.notes} disabled={!editable} onCommit={(v) => set({ notes: v })} />
       </Group>
     </div>
+    </FieldScope.Provider>
   );
 }
 

@@ -37,23 +37,59 @@ export function addElements(elements: Element[], label?: string): Command {
   };
 }
 
+/** What deleting `ids` would do, so the UI can warn before anything is removed. */
+export interface DeletionImpact {
+  /** Selected elements that will be deleted (exist and are editable). */
+  direct: Id[];
+  /** Openings hosted by deleted walls that go with them (not themselves selected). */
+  cascadedOpenings: Id[];
+  /** Routes that survive but lose their fromPort/toPort because the referenced element is deleted. */
+  detachedRoutes: Id[];
+  /** Selected elements that are locked (or on a locked layer) and are therefore kept. */
+  lockedSkipped: Id[];
+}
+
+export function deletionImpact(project: Project, ids: readonly Id[]): DeletionImpact {
+  const direct: Id[] = [];
+  const lockedSkipped: Id[] = [];
+  for (const id of new Set(ids)) {
+    const el = project.elements[id];
+    if (!el) continue;
+    (isEditable(project, el) ? direct : lockedSkipped).push(id);
+  }
+  const removed = new Set<Id>(direct);
+  const cascadedOpenings: Id[] = [];
+  for (const el of Object.values(project.elements)) {
+    if (el.type === 'opening' && !removed.has(el.id) && removed.has(el.hostWallId)) cascadedOpenings.push(el.id);
+  }
+  for (const id of cascadedOpenings) removed.add(id);
+  const detachedRoutes: Id[] = [];
+  for (const el of Object.values(project.elements)) {
+    if (el.type !== 'route' || removed.has(el.id)) continue;
+    if ((el.fromPort && removed.has(el.fromPort.elementId)) || (el.toPort && removed.has(el.toPort.elementId))) detachedRoutes.push(el.id);
+  }
+  return { direct, cascadedOpenings, detachedRoutes, lockedSkipped };
+}
+
+/**
+ * Delete elements as ONE undo step. Locked elements are skipped. Hosted openings of deleted walls are
+ * deleted too, and routes attached to a deleted element (component port, storage output, ...) keep
+ * their geometry but lose the dangling fromPort/toPort reference.
+ */
 export function deleteElements(ids: Id[]): Command {
   return {
     label: `Delete ${ids.length} object${ids.length === 1 ? '' : 's'}`,
     labelKey: ids.length === 1 ? 'cmd.delete.one' : 'cmd.delete.many',
     labelVars: { n: ids.length },
     apply: (d) => {
-      const removed = new Set<Id>();
-      for (const id of ids) {
-        const el = d.elements[id];
-        if (el && isEditable(d, el)) {
-          delete d.elements[id];
-          removed.add(id);
-        }
-      }
-      // Cascade: openings hosted by removed walls go with them.
-      for (const el of Object.values(d.elements)) {
-        if (el.type === 'opening' && removed.has(el.hostWallId)) delete d.elements[el.id];
+      const impact = deletionImpact(d, ids);
+      const removed = new Set<Id>([...impact.direct, ...impact.cascadedOpenings]);
+      for (const id of removed) delete d.elements[id];
+      for (const id of impact.detachedRoutes) {
+        const r = d.elements[id];
+        if (r?.type !== 'route') continue;
+        if (r.fromPort && removed.has(r.fromPort.elementId)) delete r.fromPort;
+        if (r.toPort && removed.has(r.toPort.elementId)) delete r.toPort;
       }
     },
   };

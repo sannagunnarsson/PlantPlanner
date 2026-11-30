@@ -20,6 +20,33 @@ const rows: [string, string, string][] = [
   ['shell.none', '–', '–'],
   ['shell.mixed', 'Blandat', 'Mixed'],
 
+  // Object management (tree, delete, duplicate, property validation)
+  ['shell.del.title', 'Ta bort objekt', 'Delete objects'],
+  ['shell.del.summary', '{n} markerade objekt tas bort.', '{n} selected object(s) will be deleted.'],
+  ['shell.del.hostedOne', 'Väggen {name} har 1 {kind} som också tas bort', 'The wall {name} has 1 {kind} that is also deleted'],
+  ['shell.del.hostedMany', 'Väggen {name} har {n} öppningar som också tas bort', 'The wall {name} has {n} openings that are also deleted'],
+  ['shell.del.routesOne', '1 ledning ({names}) kopplas loss från borttagen port – ledningen finns kvar', '1 route ({names}) is detached from a deleted port – the route is kept'],
+  ['shell.del.routesMany', '{n} ledningar ({names}) kopplas loss från borttagna portar – ledningarna finns kvar', '{n} routes ({names}) are detached from deleted ports – the routes are kept'],
+  ['shell.del.lockedSkipped', '{n} låsta objekt hoppas över', '{n} locked object(s) are skipped'],
+  ['shell.del.undoHint', 'Ångra återställer allt i ett steg.', 'Undo restores everything in one step.'],
+  ['shell.zoomSel.none', 'Inget att zooma till', 'Nothing to zoom to'],
+  ['shell.edit.duplicate', 'Duplicera', 'Duplicate'],
+  ['shell.view.zoomSelection', 'Zooma till markering', 'Zoom to selection'],
+  ['shell.tree.menu', 'Objektmeny', 'Object menu'],
+  ['shell.tree.rename', 'Byt namn', 'Rename'],
+  ['shell.tree.renameField', 'Nytt namn', 'New name'],
+  ['shell.tree.editProps', 'Redigera egenskaper', 'Edit properties'],
+  ['shell.tree.delete', 'Ta bort', 'Delete'],
+  ['shell.tree.zoomTo', 'Zooma till', 'Zoom to'],
+  ['shell.err.number', 'Ogiltigt tal – värdet ändrades inte', 'Not a valid number – value unchanged'],
+  ['shell.err.min', 'Minst {min} – värdet ändrades inte', 'Minimum {min} – value unchanged'],
+  ['shell.err.max', 'Högst {max} – värdet ändrades inte', 'Maximum {max} – value unchanged'],
+
+  ['shell.log.deleted', '{n} objekt borttagna', '{n} object(s) deleted'],
+  ['shell.log.duplicated', '{n} objekt duplicerade', '{n} object(s) duplicated'],
+  ['shell.log.undo', 'Ångra: {label}', 'Undo: {label}'],
+  ['shell.log.redo', 'Gör om: {label}', 'Redo: {label}'],
+
   // Menus
   ['shell.menu.file', 'Arkiv', 'File'],
   ['shell.menu.edit', 'Redigera', 'Edit'],

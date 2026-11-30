@@ -1,3 +1,4 @@
+import { undoWithLog, redoWithLog } from './selectionActions';
 import { Undo2, Redo2, Magnet, Plus, Pencil, Trash2 } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useUiStore, type ViewMode } from '@/store/uiStore';
@@ -17,8 +18,6 @@ export function Toolbar() {
   const hasProject = useProjectStore((s) => !!s.project);
   const canUndo = useProjectStore((s) => s.undoStack.length > 0);
   const canRedo = useProjectStore((s) => s.redoStack.length > 0);
-  const undo = useProjectStore((s) => s.undo);
-  const redo = useProjectStore((s) => s.redo);
 
   const modes: { id: ViewMode; label: string; full: string }[] = [
     { id: '2d', label: t('shell.view.2d'), full: t('shell.view.mode2d') },
@@ -42,10 +41,10 @@ export function Toolbar() {
         );
       })}
       <div className="pp-tb-sep" />
-      <button type="button" className="pp-btn pp-icon-btn" title={`${t('shell.edit.undo')} (${mod}Z)`} aria-label={t('shell.edit.undo')} disabled={!canUndo} onClick={undo}>
+      <button type="button" className="pp-btn pp-icon-btn" title={`${t('shell.edit.undo')} (${mod}Z)`} aria-label={t('shell.edit.undo')} disabled={!canUndo} onClick={undoWithLog}>
         <Undo2 size={15} strokeWidth={1.75} />
       </button>
-      <button type="button" className="pp-btn pp-icon-btn" title={`${t('shell.edit.redo')} (${mod}Shift+Z)`} aria-label={t('shell.edit.redo')} disabled={!canRedo} onClick={redo}>
+      <button type="button" className="pp-btn pp-icon-btn" title={`${t('shell.edit.redo')} (${mod}Shift+Z)`} aria-label={t('shell.edit.redo')} disabled={!canRedo} onClick={redoWithLog}>
         <Redo2 size={15} strokeWidth={1.75} />
       </button>
       <div className="pp-tb-sep" />

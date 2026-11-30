@@ -83,7 +83,7 @@ function CommandTab() {
           <div key={l.id} className={`pp-log-${l.kind}`}>{l.kind === 'in' ? '> ' : '  '}{l.text}</div>
         ))}
       </div>
-      <div className="pp-cmd-line">
+      <div className="pp-cmd-line" onMouseDown={(e) => { if (e.target !== e.currentTarget.querySelector('input')) { e.preventDefault(); e.currentTarget.querySelector<HTMLInputElement>('input')?.focus(); } }}>
         <span data-testid="cmd-prompt" title={toolPrompt ?? undefined} style={toolPrompt ? { maxWidth: '60%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : undefined}>{toolPrompt ?? t('shell.cmd.prompt')}</span>
         <input
           data-command-input aria-label={t('shell.cmd.prompt')} placeholder={t('shell.cmd.placeholder')}

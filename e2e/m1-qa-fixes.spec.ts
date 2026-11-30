@@ -26,6 +26,8 @@ test('context menu Delete removes the selection and undo restores it', async ({ 
   await selectBoilerA(page);
   await openCanvasMenu(page);
   await page.getByTestId('menu-delete').click();
+  // Boiler A has an attached flue-gas route: the delete asks for confirmation first.
+  await page.getByTestId('delete-confirm').click();
   await expect(page.getByTestId('tree-el-demo-boiler-a')).toHaveCount(0);
   await page.keyboard.press(undoKey);
   await expect(page.getByTestId('tree-el-demo-boiler-a')).toBeVisible();

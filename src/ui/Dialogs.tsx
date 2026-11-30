@@ -4,6 +4,8 @@ import { useT } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
 import { listVersions, type ProjectSummary } from '@/persistence/db';
+import { deletionImpact } from '@/commands/elements';
+import { performDelete } from './selectionActions';
 import { addAlternative, renameAlternative, deleteAlternative, elementsOnlyInAlternative } from '@/commands/alternatives';
 import { newId } from '@/commands/elements';
 import { useShellStore } from './shellStore';
@@ -52,6 +54,7 @@ export function Dialogs() {
   if (dialog === 'saveVersion') return <PromptDialog kind="saveVersion" onClose={close} />;
   if (dialog === 'duplicate') return <PromptDialog kind="duplicate" onClose={close} />;
   if (dialog === 'altNew' || dialog === 'altRename') return <AlternativeNameDialog kind={dialog} onClose={close} />;
+  if (dialog === 'confirmDelete') return <ConfirmDeleteDialog onClose={close} />;
   if (dialog === 'altDelete') return <AlternativeDeleteDialog onClose={close} />;
   if (dialog === 'versions') return <VersionsDialog onClose={close} />;
   return null;
@@ -84,6 +87,45 @@ function AlternativeNameDialog({ kind, onClose }: { kind: 'altNew' | 'altRename'
         </label>
       </Dialog>
     </form>
+  );
+}
+
+/** Lists what a delete will also remove or detach, before anything is deleted. One undo step restores it all. */
+function ConfirmDeleteDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const project = useProjectStore((s) => s.project);
+  const ids = useShellStore((s) => s.pendingDelete);
+  if (!project) return null;
+  const impact = deletionImpact(project, ids);
+  const hosted = new Map<string, string[]>();
+  for (const id of impact.cascadedOpenings) {
+    const o = project.elements[id];
+    if (o?.type === 'opening') hosted.set(o.hostWallId, [...(hosted.get(o.hostWallId) ?? []), o.openingKind]);
+  }
+  const name = (id: string) => {
+    const el = project.elements[id];
+    return el ? el.name || t(`shell.type.${el.type}`) : id;
+  };
+  const lines: string[] = [];
+  for (const [wallId, kinds] of hosted) {
+    const kind = kinds.every((k) => k === kinds[0]) ? t(`shell.openingKind.${kinds[0]}`).toLowerCase() : t('shell.openingKind.opening').toLowerCase();
+    lines.push(kinds.length === 1
+      ? t('shell.del.hostedOne', { name: name(wallId), kind })
+      : t('shell.del.hostedMany', { name: name(wallId), n: kinds.length }));
+  }
+  if (impact.detachedRoutes.length) {
+    lines.push(t(impact.detachedRoutes.length === 1 ? 'shell.del.routesOne' : 'shell.del.routesMany', { n: impact.detachedRoutes.length, names: impact.detachedRoutes.map(name).join(', ') }));
+  }
+  if (impact.lockedSkipped.length) lines.push(t('shell.del.lockedSkipped', { n: impact.lockedSkipped.length }));
+  return (
+    <Dialog title={t('shell.del.title')} onClose={onClose} footer={<>
+      <button type="button" className="pp-btn pp-bordered" data-testid="delete-cancel" onClick={onClose}>{t('shell.cancel')}</button>
+      <button type="button" className="pp-btn pp-bordered pp-danger" data-testid="delete-confirm" onClick={() => { const target = ids; onClose(); performDelete(target); }}>{t('shell.dlg.deleteBtn')}</button>
+    </>}>
+      <div>{t('shell.del.summary', { n: impact.direct.length })}</div>
+      <ul className="pp-impact" data-testid="delete-impact">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      <div className="pp-muted" style={{ marginTop: 6 }}>{t('shell.del.undoHint')}</div>
+    </Dialog>
   );
 }
 

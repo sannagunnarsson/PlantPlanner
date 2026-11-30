@@ -1,7 +1,7 @@
 /** Transient shell state: dialogs, left-panel tab, command log, notices. Not part of the project. */
 import { create } from 'zustand';
 
-export type DialogId = 'start' | 'open' | 'new' | 'saveVersion' | 'versions' | 'duplicate' | 'altNew' | 'altRename' | 'altDelete' | null;
+export type DialogId = 'start' | 'open' | 'new' | 'saveVersion' | 'versions' | 'duplicate' | 'altNew' | 'altRename' | 'altDelete' | 'confirmDelete' | null;
 export type LeftTab = 'project' | 'library' | 'layers';
 export interface LogLine {
   id: number;
@@ -15,10 +15,13 @@ export interface Notice {
 
 interface ShellState {
   dialog: DialogId;
+  /** Element ids waiting for the delete confirmation dialog. */
+  pendingDelete: string[];
   leftTab: LeftTab;
   log: LogLine[];
   notice: Notice | null;
   openDialog: (d: Exclude<DialogId, null>) => void;
+  confirmDelete: (ids: string[]) => void;
   closeDialog: () => void;
   setLeftTab: (t: LeftTab) => void;
   pushLog: (kind: LogLine['kind'], text: string) => void;
@@ -31,11 +34,13 @@ let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const useShellStore = create<ShellState>((set) => ({
   dialog: null,
+  pendingDelete: [],
   leftTab: 'project',
   log: [],
   notice: null,
   openDialog: (dialog) => set({ dialog }),
-  closeDialog: () => set({ dialog: null }),
+  confirmDelete: (ids) => set({ dialog: 'confirmDelete', pendingDelete: ids }),
+  closeDialog: () => set({ dialog: null, pendingDelete: [] }),
   setLeftTab: (leftTab) => set({ leftTab }),
   pushLog: (kind, text) => set((s) => ({ log: [...s.log, { id: ++logSeq, kind, text }].slice(-300) })),
   clearLog: () => set({ log: [] }),

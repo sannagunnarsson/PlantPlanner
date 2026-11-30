@@ -3,7 +3,8 @@
  * table, geometric check issues and the editable point table. Hook-up (PropertyGrid, case 'route'):
  *   geometry = <RouteProps project={project} el={el} />;
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { NumInput } from './NumInput';
 import { ChevronDown, ChevronRight, CircleHelp, CircleX, Info, TriangleAlert } from 'lucide-react';
 import type { NetworkKind, Project, RouteElement, Vec3 } from '@/domain/schema';
 import type { IssueSeverity } from '@/analysis/types';
@@ -48,29 +49,9 @@ function Row({ label, children, testId }: { label: string; children: ReactNode; 
   );
 }
 
-/** Numeric cell: commits on Enter/blur, Esc reverts. */
+/** Numeric cell: live value, Enter/blur commit, Esc reverts, invalid input shows an error (see NumInput). */
 function NumCell({ value, label, onCommit, disabled, min }: { value: number; label: string; onCommit: (v: number) => void; disabled?: boolean; min?: number }) {
-  const fmt = (v: number) => String(Math.round(v * 1000) / 1000);
-  const [text, setText] = useState(fmt(value));
-  const [focused, setFocused] = useState(false);
-  useEffect(() => { if (!focused) setText(fmt(value)); }, [value, focused]);
-  const commit = () => {
-    const n = Number(text.replace(',', '.').replace(/\s/g, ''));
-    if (!text.trim() || !isFinite(n) || (min !== undefined && n < min)) { setText(fmt(value)); return; }
-    if (fmt(n) !== fmt(value)) onCommit(n); else setText(fmt(value));
-  };
-  return (
-    <input
-      className="pp-input is-num" inputMode="decimal" aria-label={label} value={text} disabled={disabled}
-      onChange={(e) => setText(e.target.value)}
-      onFocus={(e) => { setFocused(true); e.currentTarget.select(); }}
-      onBlur={() => { setFocused(false); commit(); }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
-        else if (e.key === 'Escape') { e.stopPropagation(); setText(fmt(value)); e.currentTarget.blur(); }
-      }}
-    />
-  );
+  return <NumInput label={label} value={value} decimals={3} min={min} disabled={disabled} onCommit={onCommit} />;
 }
 
 export function RouteProps({ project, el }: { project: Project; el: RouteElement }) {
