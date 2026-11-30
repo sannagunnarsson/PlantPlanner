@@ -76,6 +76,8 @@ export interface InteractiveTool {
   onKey?: (key: string, ctx: ToolContext) => boolean;
   /** Command-line text while the tool is active. Return true if consumed. */
   onInput?: (text: string, ctx: ToolContext) => boolean;
+  /** True when the tool draws its own live dimension label, so the viewport's length/angle readout is hidden. */
+  ownLabel?: (ctx: ToolContext) => boolean;
   /** World-space SVG preview (inside the Y-up world <g>). */
   preview?: (ctx: ToolContext) => ReactNode;
 }

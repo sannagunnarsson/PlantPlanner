@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { ComponentDefinition, PortDef, ZoneDef } from '../domain/schema';
 import {
   applyToPoint, compose, componentFootprint, componentLocalToWorld, fromPlacement, invert, portWorld, rotation,
-  translation, zoneWorldPolygon,
+  translation, zoneWorldPolygon, effectiveComponentSize, adaptLocalToSize, zoneWorldZRange,
 } from './transform';
-import { signedArea } from './polygon';
+import { boundingBox, signedArea } from './polygon';
 import { vec3NearlyEqual } from './vec';
 
 const port: PortDef = {
@@ -56,5 +56,27 @@ describe('component transforms', () => {
     const xs = zp.map((p) => p.x);
     expect(Math.min(...xs)).toBe(800);
     expect(Math.max(...xs)).toBe(1200);
+  });
+});
+
+describe('component size override', () => {
+  const def = { widthMm: 2000, depthMm: 1000, heightMm: 1500 };
+  const inst = { position: { x: 0, y: 0 }, rotationDeg: 0, mirrored: false, baseElevationMm: 0, sizeOverride: null };
+  const big = { ...inst, sizeOverride: { widthMm: 4000, depthMm: 1000, heightMm: 3000 } };
+  it('effective size: override else definition', () => {
+    expect(effectiveComponentSize(inst, def)).toEqual(def);
+    expect(effectiveComponentSize(big, def)).toEqual(big.sizeOverride);
+    expect(componentFootprint(big, def)[2]).toEqual({ x: 2000, y: 500 });
+  });
+  it('ports on/inside the body scale; outside points keep their distance to the face', () => {
+    expect(adaptLocalToSize(big, def, { x: 1000, y: 0, z: 750 })).toEqual({ x: 2000, y: 0, z: 1500 });
+    expect(adaptLocalToSize(big, def, { x: 1500, y: 0, z: 2000 })).toEqual({ x: 2500, y: 0, z: 3500 });
+    expect(adaptLocalToSize(inst, def, { x: 1500, y: 0, z: 0 })).toEqual({ x: 1500, y: 0, z: 0 });
+  });
+  it('zones keep clearance depth, scale along the body', () => {
+    const zone = { id: 'z', name: '', kind: 'maintenance' as const, center: { x: 0, y: -1000 }, widthMm: 2000, depthMm: 1000, minZMm: 0, maxZMm: 1500 };
+    const bb = boundingBox(zoneWorldPolygon(big, zone, def));
+    expect(bb).toEqual({ minX: -2000, maxX: 2000, minY: -1500, maxY: -500 });
+    expect(zoneWorldZRange(big, zone, def)).toEqual({ minZ: 0, maxZ: 3000 });
   });
 });

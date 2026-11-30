@@ -245,7 +245,7 @@ const ZONE_COLOR = {
 } as const;
 
 export const ComponentView = memo(function ComponentView({ el, def }: { el: ComponentElement; def: ComponentDefinition | undefined }) {
-  const sz = componentSize(def);
+  const sz = componentSize(def, el);
   const color = def ? CATEGORY_COLOR[def.category] : 'var(--color-danger)';
   const ps = phaseStyle(el.phase, color, false);
   const stroke = ps.stroke;
@@ -261,7 +261,7 @@ export const ComponentView = memo(function ComponentView({ el, def }: { el: Comp
       {def?.zones.map((z) => (
         <polygon
           key={z.id}
-          points={pts(zoneWorldPolygon(el, z))}
+          points={pts(zoneWorldPolygon(el, z, def))}
           fill={ZONE_COLOR[z.kind]} fillOpacity={0.07}
           stroke={ZONE_COLOR[z.kind]} strokeWidth={1} strokeDasharray="5 4" strokeOpacity={0.8} vectorEffect={NS}
         />

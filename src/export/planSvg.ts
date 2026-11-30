@@ -386,7 +386,7 @@ function openingSvg(t: Tx, o: OpeningElement, host: WallElement): string {
 
 function componentSvg(doc: Project, t: Tx, el: ComponentElement, connectedPorts: Set<string>, labels: string[], book: LabelBook): string {
   const def = doc.componentDefinitions[el.definitionId];
-  const sz = componentSize(def);
+  const sz = componentSize(def, el);
   const color = def ? CATEGORY_HEX[def.category] : C.danger;
   const ps = phaseLook(el.phase, color, false);
   const parts: string[] = [];

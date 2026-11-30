@@ -3,7 +3,7 @@ import type { ComponentDefinition, WallElement } from '@/domain/schema';
 import { area, componentFootprint } from '@/geometry';
 import {
   buildComponent, buildObstacle, buildRoom, buildWallChain, checkRoomOutline, findHostWall, nextRoomNumber, nameSequentially, nextSwing,
-  offsetAlongWall, OPENING_DEFAULTS, placeOpening, pushPoint, rectFromCorners,
+  offsetAlongWall, OPENING_DEFAULTS, overlappingOpening, placeOpening, pushPoint, rectFromCorners,
 } from './logic';
 import { angleOption, lengthOption, looksLikePoint, matchOption, parsePointInput } from './input';
 
@@ -22,6 +22,11 @@ describe('typed point input', () => {
     expect(parsePointInput('3000', { x: 0, y: 0 }, { x: 0, y: 50 })).toEqual({ ok: true, point: { x: 0, y: 3000 } });
     expect(parsePointInput('2,5 m', { x: 100, y: 0 }, { x: 50, y: 0 })).toEqual({ ok: true, point: { x: -2400, y: 0 } });
     expect(parsePointInput('1000', { x: 0, y: 0 }, null)).toEqual({ ok: true, point: { x: 1000, y: 0 } });
+  });
+  it('"6000,0" after a first point is ambiguous (decimal comma vs x,y); first point reads x,y', () => {
+    expect(parsePointInput('6000,0', { x: 0, y: 0 }, { x: 0, y: 50 })).toEqual({ ok: false, error: 'ambiguous-separator' });
+    expect(parsePointInput('6000,0', null, null)).toEqual({ ok: true, point: { x: 6000, y: 0 } });
+    expect(parsePointInput('6000;0', { x: 0, y: 0 }, null)).toEqual({ ok: true, point: { x: 6000, y: 0 } });
   });
   it('rejects relative input without a reference point and garbage', () => {
     expect(parsePointInput('@100;0', null, null)).toEqual({ ok: false, error: 'no-reference-point' });
@@ -107,6 +112,20 @@ describe('opening placement', () => {
     expect(placeOpening(wall, 2500, { ...d, openingKind: 'window' }, 'b').opening.swing).toBe('none');
     expect(nextSwing('left-in')).toBe('right-in');
     expect(nextSwing('left-out')).toBe('left-in');
+  });
+});
+
+describe('repeated opening placement (double-click bug)', () => {
+  it('an opening overlapping one on the same wall is detected; touching jambs are fine', () => {
+    const w: WallElement = { id: 'w', type: 'wall', name: '', levelId: 'l', layerId: 'b', phase: 'existing', alternativeIds: [], locked: false, hidden: false, notes: '',
+      start: { x: 0, y: 0 }, end: { x: 5000, y: 0 }, thicknessMm: 200, heightMm: 3000, baseElevationMm: 0, material: '' };
+    const d = { openingKind: 'door' as const, widthMm: 900, heightMm: 2100, sillHeightMm: 0, swing: 'left-in' as const };
+    const first = placeOpening(w, 2000, d, 'b').opening;
+    const els = { w, [first.id]: first };
+    expect(overlappingOpening(els, placeOpening(w, 2000, d, 'b').opening)?.id).toBe(first.id);
+    expect(overlappingOpening(els, placeOpening(w, 2600, d, 'b').opening)?.id).toBe(first.id);
+    expect(overlappingOpening(els, placeOpening(w, 2900, d, 'b').opening)).toBeNull();
+    expect(overlappingOpening(els, first)).toBeNull();
   });
 });
 

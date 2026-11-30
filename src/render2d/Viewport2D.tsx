@@ -12,7 +12,14 @@ import { useUiStore } from '@/store/uiStore';
 import { isEditable, moveElements, setHidden, setLocked } from '@/commands/elements';
 import { deleteSelection } from '@/ui/selectionActions';
 import { expandGroups } from '@/commands/modify';
-import { angleDeg, applyOrthoAndAngle, buildSnapCandidates, dist, findSnap, type SnapCandidates, type SnapResult } from '@/geometry';
+import {
+  add, angleDeg, applyOrthoAndAngle, buildSnapCandidates, dist, findSnap, gripsFor, nearestSegment, outlineProblem, pickGrip,
+  removeRoomVertexOutline, sub, wallEndsAt,
+  type Grip, type SnapCandidates, type SnapResult,
+} from '@/geometry';
+import { flipSwing, insertRoomVertex, insertRoutePoint, removeRoomVertex, removeRoutePoint } from '@/commands/geometryEdit';
+import { computeGripEdit, type GripEdit } from './gripEdit';
+import { Grips } from './Grips';
 import { registerCommandHandler } from '@/ui/commandLine';
 import { useShellStore } from '@/ui/shellStore';
 import { formatNumber, t } from '@/i18n';
@@ -31,7 +38,7 @@ import { boxSelect, pickAt, rectFrom } from './hitTest';
 import { elementShape } from './shapes';
 import { pathOf } from './drawStyle';
 import { fitToExtents, setViewportSize } from './fit';
-import { isElementVisible } from '@/commands/visibility';
+import { inActiveAlternative, isElementVisible } from '@/commands/visibility';
 import { panByScreen, screenToWorld, worldMatrix, worldToScreen, zoomAbout, type ViewSize } from './viewTransform';
 
 export { fitToExtents } from './fit';
@@ -147,7 +154,11 @@ type Drag =
   | { kind: 'pending'; startScreen: Vec2; startWorld: Vec2; hit: Id | null; additive: boolean; backdrop?: boolean }
   | { kind: 'move'; grab: Vec2; ref: Vec2; ids: Id[]; cands: SnapCandidates; delta: Vec2 }
   | { kind: 'box'; startScreen: Vec2; startWorld: Vec2; additive: boolean }
+  | { kind: 'grip'; elId: Id; grip: Grip; startScreen: Vec2; startWorld: Vec2; started: boolean; cands: SnapCandidates; edit: GripEdit | null; alt: boolean; ctrl: boolean }
   | { kind: 'tool' };
+
+/** Grip pick tolerance (screen px). */
+const GRIP_PX = 8;
 
 const ZERO: Vec2 = { x: 0, y: 0 };
 
@@ -188,6 +199,9 @@ export function Viewport2D() {
   const lastToolPoint = useRef<ToolPoint | null>(null);
   const spaceUsedForPan = useRef(false);
   const [, setToolTick] = useState(0);
+  /** Live grip drag result (preview overrides + label) and the grip under the cursor. */
+  const [gripEdit, setGripEdit] = useState<{ key: string; edit: GripEdit; at: Vec2 } | null>(null);
+  const [hoverGripKey, setHoverGripKey] = useState<string | null>(null);
 
   const flash = useCallback((text: string) => {
     setStatus(text);
@@ -268,11 +282,37 @@ export function Viewport2D() {
     return s;
   }, [movingIds, project]);
 
-  const [staticEls, movingEls] = useMemo(() => {
-    const all = scene?.visible ?? [];
-    if (!moveDelta) return [all, [] as Element[]] as const;
-    return [all.filter((e) => !movingSet.has(e.id)), all.filter((e) => movingSet.has(e.id))] as const;
-  }, [scene, moveDelta, movingSet]);
+  // Grip drag preview: changed copies of the edited element(s) replace the stored ones in the view.
+  const overrides = gripEdit && Object.keys(gripEdit.edit.overrides).length ? gripEdit.edit.overrides : null;
+  const viewElements = useMemo(
+    () => (project ? (overrides ? { ...project.elements, ...overrides } : project.elements) : null),
+    [project, overrides],
+  );
+
+  const [staticEls, movingEls, openingsByWall] = useMemo(() => {
+    let all = scene?.visible ?? [];
+    let obw = scene?.openingsByWall ?? new Map<Id, OpeningElement[]>();
+    if (overrides) {
+      all = all.map((e) => overrides[e.id] ?? e);
+      obw = new Map<Id, OpeningElement[]>();
+      for (const e of all) if (e.type === 'opening') obw.set(e.hostWallId, [...(obw.get(e.hostWallId) ?? []), e]);
+    }
+    if (!moveDelta) return [all, [] as Element[], obw] as const;
+    return [all.filter((e) => !movingSet.has(e.id)), all.filter((e) => movingSet.has(e.id)), obw] as const;
+  }, [scene, moveDelta, movingSet, overrides]);
+
+  // Grips: exactly one editable, visible element selected in the Select tool.
+  const gripTargetId = useMemo(() => {
+    if (!project || !scene || tool !== 'select' || selection.length !== 1 || moveDelta) return null;
+    const el = project.elements[selection[0]!];
+    if (!el || !isEditable(project, el) || !inActiveAlternative(project, el) || !scene.visible.includes(el)) return null;
+    return el.id;
+  }, [project, scene, tool, selection, moveDelta]);
+  const currentGrips = useMemo(() => {
+    const el = gripTargetId && viewElements ? viewElements[gripTargetId] : undefined;
+    if (!el || !project) return [] as Grip[];
+    return gripsFor(el, { elements: viewElements!, componentDefinitions: project.componentDefinitions }, camera.scale);
+  }, [gripTargetId, viewElements, project, camera.scale]);
 
   // ---- helpers
   const pointer = (e: { clientX: number; clientY: number }): Vec2 => {
@@ -298,6 +338,7 @@ export function Viewport2D() {
 
   const cancelDrag = () => {
     drag.current = null;
+    setGripEdit(null);
     setMoveDelta(null);
     setMovingIds([]);
     setBox(null);
@@ -374,6 +415,14 @@ export function Viewport2D() {
           spaceDown.current = true;
           spaceUsedForPan.current = false;
           setSpaceHeld(true);
+        }
+        return;
+      }
+      // Single letters go to the tool first (e.g. 'c' closes a wall/room draft instead of switching tools).
+      if (e.key.length === 1 && /\p{L}/u.test(e.key)) {
+        if (forwardToolKey(e.key)) {
+          e.preventDefault();
+          e.stopPropagation();
         }
         return;
       }
@@ -470,6 +519,16 @@ export function Viewport2D() {
     if (ui.tool !== 'select') return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const w = toWorld(sp);
+    const g = gripTargetId ? pickGrip(currentGrips, w, GRIP_PX / ui.camera.scale) : null;
+    const gel = gripTargetId ? project.elements[gripTargetId] : undefined;
+    if (g && gel) {
+      const exclude = new Set<Id>([gel.id]);
+      if (gel.type === 'wall') for (const r of [...wallEndsAt(project.elements, gel.start), ...wallEndsAt(project.elements, gel.end)]) exclude.add(r.wallId);
+      for (const x of Object.values(project.elements)) if (x.type === 'opening' && exclude.has(x.hostWallId)) exclude.add(x.id);
+      const cands = buildSnapCandidates(scene?.visible ?? [], project.componentDefinitions, { excludeIds: [...exclude] });
+      drag.current = { kind: 'grip', elId: gel.id, grip: g, startScreen: sp, startWorld: w, started: false, cands, edit: null, alt: e.altKey, ctrl: e.ctrlKey || e.metaKey };
+      return;
+    }
     const hit = pick(w);
     const additive = e.shiftKey || e.ctrlKey || e.metaKey;
     if (hit && additive) {
@@ -523,6 +582,25 @@ export function Viewport2D() {
       d.last = sp;
       return;
     }
+    if (d?.kind === 'grip') {
+      if (!d.started) {
+        if (d.grip.kind === 'opening-swing' || Math.hypot(sp.x - d.startScreen.x, sp.y - d.startScreen.y) <= DRAG_PX) return;
+        d.started = true;
+        setHoverGripKey(null);
+      }
+      const p = useProjectStore.getState().project;
+      const el = p?.elements[d.elId];
+      if (!p || !el) return;
+      const rawT = add(d.grip.pos, sub(w, d.startWorld));
+      const snap = gripSnap(d, el, rawT, e.shiftKey);
+      const target = snap?.point ?? rawT;
+      const edit = computeGripEdit({ project: p, el, grip: d.grip, target, raw: rawT, snap, scale: ui.camera.scale, shift: e.shiftKey, alt: e.altKey, lang: ui.language });
+      d.edit = edit;
+      setGripEdit({ key: d.grip.key, edit, at: sp });
+      setSnapHit(snap && snap.kind !== 'grid' && snap.kind !== 'angle' && snap.kind !== 'ortho' ? snap : null);
+      ui.setCursor(target);
+      return;
+    }
     const inst = activeTool.current;
     if (inst) {
       const ctx = makeCtx();
@@ -566,9 +644,85 @@ export function Viewport2D() {
     ui.setCursor(res?.point ?? w);
     setSnapHit(res && res.kind !== 'grid' ? res : null);
     if (ui.tool === 'select' && !spaceDown.current) {
+      const hg = gripTargetId ? pickGrip(currentGrips, w, GRIP_PX / ui.camera.scale) : null;
+      if ((hg?.key ?? null) !== hoverGripKey) setHoverGripKey(hg?.key ?? null);
       const h = pick(w);
       if (h !== ui.hoverId) ui.setHover(h);
     }
+  };
+
+  /** Ortho/angle anchor of a point grip (other wall end, previous route point / room vertex). */
+  const gripAnchor = (el: Element, g: Grip): Vec2 | null => {
+    if (el.type === 'wall' && g.kind === 'wall-end') return g.index === 1 ? el.start : el.end;
+    if (el.type === 'route' && g.kind === 'route-point' && g.index !== undefined) {
+      const q = el.points[g.index === 0 ? 1 : g.index - 1];
+      return q ? { x: q.x, y: q.y } : null;
+    }
+    if (el.type === 'room' && g.kind === 'room-vertex' && g.index !== undefined) {
+      const n = el.outline.length;
+      return el.outline[(g.index - 1 + n) % n] ?? null;
+    }
+    return null;
+  };
+
+  /** Snap a grip target with the user's snap settings (grid, object snaps, ortho, angle step). */
+  const gripSnap = (d: Extract<Drag, { kind: 'grip' }>, el: Element, rawT: Vec2, shift: boolean): SnapResult | null => {
+    const ui = useUiStore.getState();
+    const k = d.grip.kind;
+    if (k === 'rotate' || k === 'opening-swing') return null;
+    const rectKind = k === 'rect-side' || k === 'rect-corner';
+    const anchor = gripAnchor(el, d.grip);
+    const ortho = !rectKind && !!anchor && ui.snap.ortho !== shift;
+    const angle = (k === 'wall-end' || k === 'route-point') && anchor ? ui.snap.angleStepDeg : 0;
+    const from = anchor && (ortho || angle > 0) ? anchor : undefined;
+    if (ui.snap.enabled) return findSnap(rawT, d.cands, { ...ui.snap, ortho, angleStepDeg: angle, from }, SNAP_PX / ui.camera.scale);
+    if (from && ortho) return { point: applyOrthoAndAngle(from, rawT, true, 0), kind: 'ortho', sourceIds: [] };
+    return null;
+  };
+
+  /** Remove a room vertex / route point, with feedback when it is not allowed. */
+  const removeGripPoint = (id: Id, g: Grip): boolean => {
+    const p = useProjectStore.getState().project;
+    const el = p?.elements[id];
+    if (!el || g.index === undefined) return false;
+    const exec = useProjectStore.getState().execute;
+    if (el.type === 'room' && g.kind === 'room-vertex') {
+      if (el.outline.length <= 3) flash(t('canvas.grip.minVertices', { n: 3 }));
+      else {
+        const prob = outlineProblem(removeRoomVertexOutline(el.outline, g.index));
+        if (prob) flash(t(`canvas.grip.outline.${prob}`));
+        else exec(removeRoomVertex(id, g.index));
+      }
+      return true;
+    }
+    if (el.type === 'route' && g.kind === 'route-point') {
+      if (el.points.length <= 2) flash(t('canvas.grip.minPoints', { n: 2 }));
+      else exec(removeRoutePoint(id, g.index));
+      return true;
+    }
+    return false;
+  };
+
+  const finishGrip = (d: Extract<Drag, { kind: 'grip' }>) => {
+    setGripEdit(null);
+    setSnapHit(null);
+    const exec = useProjectStore.getState().execute;
+    if (d.started) {
+      const ed = d.edit;
+      if (!ed) return;
+      if (ed.error || !ed.command) {
+        if (ed.error) flash(ed.error);
+        return;
+      }
+      exec(ed.command);
+      if (ed.warning) flash(ed.warning);
+      return;
+    }
+    // Click on a grip (no drag).
+    const g = d.grip;
+    if (g.kind === 'opening-swing') exec(flipSwing(d.elId));
+    else if (d.alt && (g.kind === 'room-vertex' || g.kind === 'route-point')) removeGripPoint(d.elId, g);
+    else if (d.ctrl && g.kind === 'room-edge' && g.index !== undefined) exec(insertRoomVertex(d.elId, g.index, g.pos));
   };
 
   const onPointerUp = (e: RPointerEvent<HTMLDivElement>) => {
@@ -577,6 +731,10 @@ export function Viewport2D() {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     if (!d) return;
     const ui = useUiStore.getState();
+    if (d.kind === 'grip') {
+      finishGrip(d);
+      return;
+    }
     if (d.kind === 'tool') {
       const inst = activeTool.current;
       if (inst?.onPointerUp) {
@@ -617,6 +775,20 @@ export function Viewport2D() {
 
   const onDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const inst = activeTool.current;
+    if (!inst && e.button === 0 && project && gripTargetId) {
+      // Double-click on a room edge grip inserts a vertex; on a route segment inserts a point.
+      const el = project.elements[gripTargetId];
+      const w = toWorld(pointer(e));
+      const scale = useUiStore.getState().camera.scale;
+      const g = pickGrip(currentGrips, w, GRIP_PX / scale);
+      const exec = useProjectStore.getState().execute;
+      if (el?.type === 'room' && g?.kind === 'room-edge' && g.index !== undefined) exec(insertRoomVertex(el.id, g.index, g.pos));
+      else if (el?.type === 'route' && g?.kind !== 'route-point') {
+        const seg = nearestSegment(el.points, w, PICK_PX / scale + el.diameterMm / 2);
+        if (seg) exec(insertRoutePoint(el.id, seg.index, seg.point));
+      }
+      return;
+    }
     if (!inst?.onDoubleClick || e.button !== 0 || !project) return;
     const ctx = makeCtx();
     inst.onDoubleClick(toolPoint(e, inst, ctx), ctx);
@@ -643,6 +815,22 @@ export function Viewport2D() {
       spaceDown.current = true;
       setSpaceHeld(true);
       return;
+    }
+    if (e.key === 'Escape' && drag.current?.kind === 'grip') {
+      // Cancel the grip drag and restore; do not also clear the selection.
+      cancelDrag();
+      setSnapHit(null);
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !drag.current && gripTargetId && hoverGripKey) {
+      const g = currentGrips.find((x) => x.key === hoverGripKey);
+      if (g && removeGripPoint(gripTargetId, g)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
     }
     if (e.key === 'Escape') {
       if (drag.current) cancelDrag();
@@ -716,24 +904,27 @@ export function Viewport2D() {
     if (!project) return NO_OUTLINE;
     let rings = '';
     let lines = '';
+    const doc = { ...project, elements: viewElements ?? project.elements };
     for (const id of ids) {
-      const el = project.elements[id];
+      const el = doc.elements[id];
       if (!el || !isElementVisible(project, el)) continue;
       if (moved !== movingSet.has(id)) continue;
-      const sh = elementShape(el, project);
+      const sh = elementShape(el, doc);
       if (!sh) continue;
       rings += pathOf(sh.rings, true);
       lines += sh.lines.map((l) => pathOf([l.pts], false)).join('');
     }
     return { rings, lines };
   };
-  const selStatic = useMemo(() => outlineOf(selection, false), [selection, project, movingSet]); // eslint-disable-line react-hooks/exhaustive-deps
+  const selStatic = useMemo(() => outlineOf(selection, false), [selection, project, movingSet, viewElements]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gripInvalid = !!gripEdit?.edit.error;
+  const invalidD = gripInvalid && gripTargetId ? outlineOf([gripTargetId], false) : NO_OUTLINE;
   const selMoved = moveDelta ? outlineOf(selection, true) : NO_OUTLINE;
   const hoverD = hoverId && !selection.includes(hoverId) ? outlineOf([hoverId], false) : NO_OUTLINE;
   const hiD = highlightIds.length ? outlineOf(highlightIds, false) : NO_OUTLINE;
 
   const grips = useMemo(() => {
-    if (!project || selection.length === 0 || selection.length > 30) return [];
+    if (!project || selection.length === 0 || selection.length > 30 || gripTargetId) return [];
     const out: Array<{ p: Vec2; moved: boolean }> = [];
     for (const id of selection) {
       const el = project.elements[id];
@@ -743,7 +934,7 @@ export function Viewport2D() {
       for (const g of sh.grips) out.push({ p: g, moved: movingSet.has(id) });
     }
     return out.slice(0, 300);
-  }, [project, selection, movingSet]);
+  }, [project, selection, movingSet, gripTargetId]);
 
   const inst = activeTool.current;
   const toolCtx = inst && project ? makeCtx() : null;
@@ -751,11 +942,17 @@ export function Viewport2D() {
   const toolPrompt = inst && toolCtx ? inst.prompt(toolCtx) : null;
   const anchor = inst && toolCtx ? inst.anchor(toolCtx) : null;
   const ltp = lastToolPoint.current;
-  const dyn = inst && anchor && ltp && dist(anchor, ltp.world) > 0
+  const dyn = inst && toolCtx && !inst.ownLabel?.(toolCtx) && anchor && ltp && dist(anchor, ltp.world) > 0
     ? { at: worldToScreen(camera, size, ltp.world), len: dist(anchor, ltp.world), ang: angleDeg({ x: ltp.world.x - anchor.x, y: ltp.world.y - anchor.y }) }
     : null;
   const lang = useUiStore.getState().language;
-  const cursor = panning ? 'grabbing' : spaceHeld || tool === 'pan' ? 'grab' : moveDelta ? 'move' : inst ? 'crosshair' : 'default';
+  const hotGrip = !gripEdit && hoverGripKey ? currentGrips.find((g) => g.key === hoverGripKey) ?? null : null;
+  const hotGripAt = hotGrip ? worldToScreen(camera, size, hotGrip.pos) : null;
+  const gripTargetEl = gripTargetId && viewElements ? viewElements[gripTargetId] : undefined;
+  const attachedEnds = gripTargetEl?.type === 'route'
+    ? new Set<number>([...(gripTargetEl.fromPort ? [0] : []), ...(gripTargetEl.toPort ? [gripTargetEl.points.length - 1] : [])])
+    : undefined;
+  const cursor = gripEdit ? 'grabbing' : hotGrip ? (hotGrip.kind === 'opening-swing' ? 'pointer' : 'grab') : panning ? 'grabbing' : spaceHeld || tool === 'pan' ? 'grab' : moveDelta ? 'move' : inst ? 'crosshair' : 'default';
   const cam = camera;
   const marker = snapHit ? worldToScreen(cam, size, snapHit.point) : null;
   const boxRect = box && {
@@ -800,7 +997,7 @@ export function Viewport2D() {
         <g transform={worldMatrix(cam, size)} style={{ ['--zs' as string]: cam.scale, pointerEvents: 'none' }}>
           {scene && project && (
             <>
-              <ElementLayers els={staticEls} openingsByWall={scene.openingsByWall} hostWalls={project.elements} />
+              <ElementLayers els={staticEls} openingsByWall={openingsByWall} hostWalls={viewElements ?? project.elements} />
               <StorageOverlay project={project} scale={cam.scale} isolateIds={isolateIds} />
               <IssueOverlay project={project} scale={cam.scale} />
               <PlacementPreview project={project} scale={cam.scale} />
@@ -815,6 +1012,7 @@ export function Viewport2D() {
           <OutlinePaths o={hoverD} color="var(--color-select)" fillOpacity={0.05} strokeOpacity={0.55} strokeWidth={2} />
           <OutlinePaths o={hiD} color="var(--color-warn)" fillOpacity={0.12} strokeWidth={3.5} round />
           <OutlinePaths testId="sel-outline" o={selStatic} color="var(--color-select)" fillOpacity={0.12} strokeWidth={2} />
+          <OutlinePaths testId="grip-invalid" o={invalidD} color="var(--color-danger)" fillOpacity={0.12} strokeWidth={2.5} />
           {selMoved.rings + selMoved.lines && (
             <g transform={`translate(${delta.x} ${delta.y})`}>
               <OutlinePaths o={selMoved} color="var(--color-select)" fillOpacity={0.12} strokeWidth={2} />
@@ -828,6 +1026,12 @@ export function Viewport2D() {
             const s = worldToScreen(cam, size, g.moved ? { x: g.p.x + delta.x, y: g.p.y + delta.y } : g.p);
             return <rect key={i} x={s.x - 3.5} y={s.y - 3.5} width={7} height={7} fill="var(--color-paper)" stroke="var(--color-select)" strokeWidth={1.5} />;
           })}
+          {currentGrips.length > 0 && (
+            <Grips
+              grips={currentGrips} cam={cam} size={size} hotKey={hoverGripKey} activeKey={gripEdit?.key ?? null} invalid={gripInvalid}
+              attachedEnds={attachedEnds}
+            />
+          )}
           {boxRect && (
             <rect
               x={boxRect.x} y={boxRect.y} width={boxRect.w} height={boxRect.h}
@@ -886,6 +1090,33 @@ export function Viewport2D() {
           }}
         >
           {t('canvas.dyn.length', { v: formatNumber(lang, dyn.len, 0) })}  {t('canvas.dyn.angle', { v: formatNumber(lang, dyn.ang, 1) })}
+        </div>
+      )}
+      {gripEdit && (gripEdit.edit.label || gripEdit.edit.error) && (
+        <div
+          data-testid="grip-label"
+          data-invalid={gripInvalid ? 'true' : undefined}
+          style={{
+            position: 'absolute', left: gripEdit.at.x + 16, top: gripEdit.at.y + 14, pointerEvents: 'none', padding: '1px 6px',
+            background: 'var(--color-paper)', color: gripInvalid ? 'var(--color-danger)' : 'var(--color-ink)',
+            border: `1px solid ${gripInvalid ? 'var(--color-danger)' : 'var(--color-accent)'}`,
+            fontSize: 'var(--text-xs)', borderRadius: 'var(--radius-sm)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          <div>{gripEdit.edit.label}</div>
+          {gripEdit.edit.error && <div>{gripEdit.edit.error}</div>}
+          {gripEdit.edit.warning && <div style={{ color: 'var(--color-warn)' }}>{gripEdit.edit.warning}</div>}
+        </div>
+      )}
+      {hotGrip && hotGripAt && (
+        <div
+          data-testid="grip-hint"
+          style={{
+            position: 'absolute', left: hotGripAt.x + 12, top: hotGripAt.y + 10, pointerEvents: 'none', padding: '1px 5px',
+            background: 'var(--color-ink)', color: 'var(--color-paper)', fontSize: 'var(--text-xs)', borderRadius: 'var(--radius-sm)', whiteSpace: 'nowrap',
+          }}
+        >
+          {t(`canvas.grip.hint.${hotGrip.kind}`)}
         </div>
       )}
       {status && (

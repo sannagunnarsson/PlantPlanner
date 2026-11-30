@@ -7,7 +7,8 @@ import type { Vec2 } from '@/domain/schema';
 import { formatNumber, t } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
 import { addElements } from '@/commands/elements';
-import { sub } from '@/geometry';
+import { dist, sub } from '@/geometry';
+const CLOSE_PX = 8;
 import { registerTool } from '../registry';
 import type { InteractiveTool, ToolContext } from '../types';
 import { lengthOption, looksLikePoint, parsePointInput } from './input';
@@ -53,7 +54,15 @@ export function createWallTool(): InteractiveTool {
       t(points.length === 0 ? 'canvas.wall.start' : 'canvas.wall.next', { t: fmt(thicknessMm), h: fmt(heightMm) }),
     anchor: () => points[points.length - 1] ?? null,
     onDeactivate: () => reset(),
-    onPointerDown: (p, ctx) => addPoint(p.world, ctx),
+    onPointerDown: (p, ctx) => {
+      // Clicking the first point again closes the chain.
+      const first = points[0];
+      if (first && points.length >= 3 && dist(p.raw, first) <= CLOSE_PX / ctx.scale) {
+        commit(ctx, true);
+        return;
+      }
+      addPoint(p.world, ctx);
+    },
     onPointerMove: (p, ctx) => {
       cursor = p.world;
       ctx.refresh();
@@ -62,6 +71,11 @@ export function createWallTool(): InteractiveTool {
       if (points.length >= 2) commit(ctx, false);
     },
     onKey: (key, ctx) => {
+      // 'c' closes the chain while a draft is active (and must not switch tools).
+      if (key.toLowerCase() === 'c' && points.length > 0) {
+        commit(ctx, true);
+        return true;
+      }
       if (key === 'Enter') {
         if (points.length === 0) return false;
         if (points.length === 1) {

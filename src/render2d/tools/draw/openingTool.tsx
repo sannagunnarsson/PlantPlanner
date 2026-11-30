@@ -13,7 +13,7 @@ import { isElementVisible } from '@/commands/visibility';
 import { registerTool } from '../registry';
 import type { InteractiveTool, ToolContext } from '../types';
 import { keyword, lengthOption, looksLikePoint, parsePointInput } from './input';
-import { findHostWall, nameSequentially, nextSwing, OPENING_DEFAULTS, offsetAlongWall, placeOpening, type OpeningKind, type OpeningPlacement, type Swing } from './logic';
+import { findHostWall, nameSequentially, overlappingOpening, nextSwing, OPENING_DEFAULTS, offsetAlongWall, placeOpening, type OpeningKind, type OpeningPlacement, type Swing } from './logic';
 import { BAD, PGroup, PWallBand } from './preview';
 import { OpeningView } from '../../ElementViews';
 import { pts } from '../../drawStyle';
@@ -25,6 +25,9 @@ export const OPENING_KINDS: Record<string, OpeningKind> = {
   hatch: 'hatch', lucka: 'hatch',
 };
 const HOVER_PX = 8;
+/** A click repeating the last placement within this time/distance is the second half of a double-click. */
+const REPEAT_MS = 500;
+const REPEAT_PX = 6;
 
 export function createOpeningTool(): InteractiveTool {
   let kind: OpeningKind = 'door';
@@ -33,6 +36,7 @@ export function createOpeningTool(): InteractiveTool {
   let swing: Swing = 'left-in';
   let hostId: string | null = null;
   let offset = 0;
+  let lastPlaced: { hostId: string; offset: number; t: number } | null = null;
 
   const lang = () => useUiStore.getState().language;
   const draft = () => {
@@ -67,9 +71,19 @@ export function createOpeningTool(): InteractiveTool {
       ctx.error(t('canvas.opening.invalid', { kind: kindName(), reason: t(`canvas.fit.${pl.reason}`) }));
       return;
     }
+    // A double-click (or a second click on the just placed opening) must not stack a duplicate.
+    const now = performance.now();
+    const last = lastPlaced;
+    if (last && last.hostId === pl.opening.hostWallId && now - last.t < REPEAT_MS && Math.abs(last.offset - pl.opening.offsetAlongMm) <= REPEAT_PX / ctx.scale) return;
+    const clash = overlappingOpening(ctx.project.elements, pl.opening);
+    if (clash) {
+      ctx.error(t('canvas.opening.overlap', { kind: kindName(), other: clash.name || t(`shell.openingKind.${clash.openingKind}`) }));
+      return;
+    }
     const [opening] = nameSequentially([pl.opening], ctx.project.elements, kindName());
     ctx.execute(addElements([opening!]));
     ctx.select([opening!.id]);
+    lastPlaced = { hostId: opening!.hostWallId, offset: opening!.offsetAlongMm, t: now };
     ctx.print(t('canvas.opening.created', { kind: kindName(), off: formatNumber(lang(), pl.opening.offsetAlongMm, 0) }));
     ctx.refresh();
   };

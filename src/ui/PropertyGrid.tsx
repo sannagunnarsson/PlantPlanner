@@ -8,7 +8,8 @@ import { useProjectStore } from '@/store/projectStore';
 import { setElementAlternatives } from '@/commands/alternatives';
 import { isEditable, setLocked, updateElement } from '@/commands/elements';
 import { setRoomOutline, setWallLengthAngle, validateOutline } from '@/commands/modify';
-import { angleDeg, area, perimeter, wallDirection, wallLength } from '@/geometry';
+import { angleDeg, area, effectiveComponentSize, perimeter, wallDirection, wallLength } from '@/geometry';
+import { setComponentSize } from '@/commands/geometryEdit';
 import type { Vec2 } from '@/domain/schema';
 import type { Element, Project } from '@/domain/schema';
 import { fmtMm } from './format';
@@ -320,14 +321,26 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
       geometry = (
         <>
           <ReadOnly label={t('shell.f.definition')} value={project.componentDefinitions[el.definitionId]?.name ?? el.definitionId} />
-          {project.componentDefinitions[el.definitionId] && (
-            <>
-              <ReadOnly label={t('shell.f.width')} value={fmtMm(lang, project.componentDefinitions[el.definitionId]!.widthMm)} unit={MM} />
-              <ReadOnly label={t('shell.f.depth')} value={fmtMm(lang, project.componentDefinitions[el.definitionId]!.depthMm)} unit={MM} />
-              <ReadOnly label={t('shell.f.height')} value={fmtMm(lang, project.componentDefinitions[el.definitionId]!.heightMm)} unit={MM} />
-              <div className="pp-empty" style={{ padding: '2px 8px 4px' }}>{t('mod.prop.sizeFromDefinition')}</div>
-            </>
-          )}
+          {project.componentDefinitions[el.definitionId] && (() => {
+            const def = project.componentDefinitions[el.definitionId]!;
+            const size = effectiveComponentSize(el, def);
+            const commitSize = (k: 'widthMm' | 'depthMm' | 'heightMm', v: number) => execute(setComponentSize(el.id, { ...size, [k]: v }));
+            return (
+              <>
+                <NumField label={t('shell.f.width')} value={size.widthMm} unit={MM} min={10} disabled={!editable} onCommit={(v) => commitSize('widthMm', v)} />
+                <NumField label={t('shell.f.depth')} value={size.depthMm} unit={MM} min={10} disabled={!editable} onCommit={(v) => commitSize('depthMm', v)} />
+                <NumField label={t('shell.f.height')} value={size.heightMm} unit={MM} min={10} disabled={!editable} onCommit={(v) => commitSize('heightMm', v)} />
+                {el.sizeOverride ? (
+                  <div className="pp-empty" style={{ padding: '2px 8px 4px' }}>
+                    {t('mod.prop.sizeOverridden')}{' '}
+                    <button type="button" className="pp-link" disabled={!editable} onClick={() => execute(setComponentSize(el.id, null))}>{t('mod.prop.sizeReset')}</button>
+                  </div>
+                ) : (
+                  <div className="pp-empty" style={{ padding: '2px 8px 4px' }}>{t('mod.prop.sizeFromDefinition')}</div>
+                )}
+              </>
+            );
+          })()}
           {vec(t('shell.f.position'), 'position', el.position)}
           {num(t('shell.f.baseElevation'), el.baseElevationMm, 'baseElevationMm')}
           {num(t('shell.f.rotation'), el.rotationDeg, 'rotationDeg', { unit: '°', decimals: 1 })}

@@ -2,10 +2,10 @@
  * Pure per-element 2D geometry used for hit testing, box select, extents, grips and
  * outlines. Shapes are cached per element object (Immer structural sharing keeps them valid).
  */
-import type { Asset, ComponentDefinition, DimensionElement, Element, Id, OpeningElement, Project, Vec2, WallElement } from '@/domain/schema';
+import type { Asset, ComponentDefinition, ComponentElement, DimensionElement, Element, Id, OpeningElement, Project, Vec2, WallElement } from '@/domain/schema';
 import {
   add, boundingBox, centroid, cross, imageToWorld, normalize, openingWorld, perp, rectanglePolygon, scale, sub,
-  componentFootprint, wallDirection, wallLength, wallOutline, type BBox,
+  componentFootprint, effectiveComponentSize, wallDirection, wallLength, wallOutline, type BBox,
 } from '@/geometry';
 
 export type ShapeDoc = Pick<Project, 'elements' | 'componentDefinitions' | 'assets'>;
@@ -25,8 +25,10 @@ export interface Shape {
 
 const MIN_COMPONENT = 500;
 
-export function componentSize(def: ComponentDefinition | undefined): { widthMm: number; depthMm: number } {
-  return def ? def : { widthMm: MIN_COMPONENT, depthMm: MIN_COMPONENT };
+/** Plan size of a component: the instance's effective size (size override, else definition), or a placeholder without a definition. */
+export function componentSize(def: ComponentDefinition | undefined, el?: Pick<ComponentElement, 'sizeOverride'>): { widthMm: number; depthMm: number } {
+  if (!def) return { widthMm: MIN_COMPONENT, depthMm: MIN_COMPONENT };
+  return el ? effectiveComponentSize(el, def) : def;
 }
 
 export function dimensionGeom(el: Pick<DimensionElement, 'a' | 'b' | 'offsetMm'>) {
@@ -77,7 +79,7 @@ function computeShape(el: Element, doc: ShapeDoc): Shape | null {
       return make([rectanglePolygon(el.position, el.widthMm, el.depthMm, el.rotationDeg)], [], [el.position]);
     case 'component': {
       const def = doc.componentDefinitions[el.definitionId];
-      const sz = componentSize(def);
+      const sz = componentSize(def, el);
       return make([componentFootprint(el, sz)], [], [el.position]);
     }
     case 'route': {

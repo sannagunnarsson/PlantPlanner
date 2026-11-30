@@ -25,7 +25,7 @@ test('M7 acceptance scenario', async ({ page }) => {
   });
 
   await test.step('2. irregular boiler room with typed measurements', async () => {
-    await cmd(page, 'rum', 'väggar på', '0;0', '8000;0', '8000;4000', '5000;7000', '0;7000', 'c');
+    await cmd(page, 'rum', 'väggar på', 'mittlinje', '0;0', '8000;0', '8000;4000', '5000;7000', '0;7000', 'c');
     await expect(page.getByText(/Rum 1 skapat, 51,50 m²/)).toBeVisible();
     await expect(page.getByTestId('room-vertices')).toBeVisible();
     await expect(page.getByLabel('Hörn 4 X', { exact: true })).toHaveValue('5000');

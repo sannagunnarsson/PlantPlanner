@@ -90,7 +90,9 @@ const rows: Array<[string, string, string]> = [
   ['mod.prop.vertex', 'Hörn', 'Vertex'],
   ['mod.prop.addVertex', 'Lägg till hörn efter', 'Add vertex after'],
   ['mod.prop.removeVertex', 'Ta bort hörn', 'Remove vertex'],
-  ['mod.prop.sizeFromDefinition', 'Måtten bestäms av komponenttypen och kan inte ändras per instans.', 'The size is defined by the component type and cannot be changed per instance.'],
+  ['mod.prop.sizeFromDefinition', 'Måtten följer komponenttypen. Ändra här eller dra i handtagen för att ge just denna komponent egna mått.', 'The size follows the component type. Edit here or drag the handles to give this component its own size.'],
+  ['mod.prop.sizeOverridden', 'Egna mått för denna komponent.', 'This component has its own size.'],
+  ['mod.prop.sizeReset', 'Återställ till typens mått', 'Reset to type size'],
   ['mod.room.err.tooFew', 'Ett rum måste ha minst 3 hörn.', 'A room needs at least 3 vertices.'],
   ['mod.room.err.selfIntersecting', 'Ändringen ger ett självkorsande eller tomt rum och avvisades.', 'The change would make the room self-intersecting or empty and was rejected.'],
 

@@ -7,7 +7,7 @@
  */
 import type { ComponentDefinition, Element, Id, NetworkKind, OpeningElement, Phase, Project, Vec2, Vec3, WallElement, ZoneDef } from '@/domain/schema';
 import { isElementVisible } from '@/commands/visibility';
-import { angleDeg, componentLocalToWorld, portWorld, wallDirection, wallLength, zoneWorldZRange } from '@/geometry';
+import { angleDeg, componentLocalToWorld, effectiveComponentSize, portWorld, zoneLocalRect, wallDirection, wallLength, zoneWorldZRange } from '@/geometry';
 import { CATEGORY_COLOR, NETWORK_COLOR } from '@/render2d/drawStyle';
 
 /** three.js world units per model millimetre (1 unit = 1 m). */
@@ -212,9 +212,10 @@ function openingItem(o: OpeningElement, wall: WallElement): SceneItem | null {
 
 function componentItems(el: Extract<Element, { type: 'component' }>, def: ComponentDefinition | undefined, showZones: boolean): SceneItem[] {
   const items: SceneItem[] = [];
-  const w = def?.widthMm ?? MISSING_DEF_MM;
-  const dpt = def?.depthMm ?? MISSING_DEF_MM;
-  const h = def?.heightMm ?? MISSING_DEF_MM;
+  const eff = def ? effectiveComponentSize(el, def) : null;
+  const w = eff?.widthMm ?? MISSING_DEF_MM;
+  const dpt = eff?.depthMm ?? MISSING_DEF_MM;
+  const h = eff?.heightMm ?? MISSING_DEF_MM;
   const token = def ? tokenOf(CATEGORY_COLOR[def.category]) : '--color-danger';
   const style = def ? phaseStyle(el.phase, token) : { token, opacity: 0.4, greyMix: 0, edges: true };
   items.push({
@@ -246,8 +247,9 @@ function componentItems(el: Extract<Element, { type: 'component' }>, def: Compon
   }
   if (showZones) {
     for (const z of def.zones) {
-      const c = componentLocalToWorld(el, { x: z.center.x, y: z.center.y, z: 0 });
-      const { minZ, maxZ } = zoneWorldZRange(el, z);
+      const zr = zoneLocalRect(el, z, def);
+      const c = componentLocalToWorld(el, { x: zr.center.x, y: zr.center.y, z: 0 });
+      const { minZ, maxZ } = zoneWorldZRange(el, z, def);
       if (maxZ <= minZ) continue;
       items.push({
         key: `${el.id}#zone:${z.id}`,
@@ -255,7 +257,7 @@ function componentItems(el: Extract<Element, { type: 'component' }>, def: Compon
         elementType: 'component',
         role: 'zone',
         phase: el.phase,
-        shape: { kind: 'box', center: { x: c.x, y: c.y, z: (minZ + maxZ) / 2 }, size: { x: z.widthMm, y: z.depthMm, z: maxZ - minZ }, rotationDeg: el.rotationDeg },
+        shape: { kind: 'box', center: { x: c.x, y: c.y, z: (minZ + maxZ) / 2 }, size: { x: zr.widthMm, y: zr.depthMm, z: maxZ - minZ }, rotationDeg: el.rotationDeg },
         style: { token: ZONE_TOKEN[z.kind], opacity: 0.12, greyMix: 0, edges: true },
         pickable: false,
       });

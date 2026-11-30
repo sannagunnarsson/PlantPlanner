@@ -4,7 +4,7 @@ import type {
 } from '@/domain/schema';
 import {
   EPS, add, area, dedupePolygon, dot, ensureCCW, isSelfIntersecting, normalizeAngleDeg, rotate, scale, sub,
-  roundMm, roundVec, validateOpeningOnWall, vecNearlyEqual, wallDirection, wallLength, closestPointOnSegment, dist, type OpeningFitReason, type Vec2,
+  roundMm, roundVec, validateOpeningOnWall, nextDoorSwing, vecNearlyEqual, wallDirection, wallLength, closestPointOnSegment, dist, type OpeningFitReason, type Vec2,
 } from '@/geometry';
 import { newId } from '@/commands/elements';
 
@@ -135,11 +135,8 @@ export const OPENING_DEFAULTS: Record<OpeningKind, { widthMm: number; heightMm: 
   hatch: { widthMm: 800, heightMm: 800, sillHeightMm: 0, swing: 'none' },
 };
 
-const SWING_CYCLE: Swing[] = ['left-in', 'right-in', 'right-out', 'left-out'];
-export function nextSwing(s: Swing): Swing {
-  const i = SWING_CYCLE.indexOf(s);
-  return i < 0 ? 'left-in' : SWING_CYCLE[(i + 1) % SWING_CYCLE.length]!;
-}
+/** Door swing cycle (left-in -> right-in -> right-out -> left-out); lives in geometry so commands can use it. */
+export const nextSwing: (s: Swing) => Swing = nextDoorSwing;
 
 /** Closest wall whose band (half thickness + tol) contains `p`. */
 export function findHostWall(walls: readonly WallElement[], p: Vec2, tolMm: number): WallElement | null {
@@ -192,6 +189,25 @@ export function placeOpening(wall: WallElement, offsetAlongMm: number, d: Openin
   };
   const fit = validateOpeningOnWall(opening, wall);
   return fit.ok ? { ok: true, opening } : { ok: false, reason: fit.reason, opening };
+}
+
+/**
+ * First existing opening on the same host wall whose span overlaps the given one (shared jambs
+ * do not count). Used to stop a repeated click from stacking a second door on top of the first.
+ */
+export function overlappingOpening(
+  elements: Readonly<Record<Id, Element>>,
+  o: Pick<OpeningElement, 'id' | 'hostWallId' | 'offsetAlongMm' | 'widthMm'>,
+): OpeningElement | null {
+  const a = o.offsetAlongMm - o.widthMm / 2;
+  const b = o.offsetAlongMm + o.widthMm / 2;
+  for (const e of Object.values(elements)) {
+    if (e.type !== 'opening' || e.id === o.id || e.hostWallId !== o.hostWallId) continue;
+    const c = e.offsetAlongMm - e.widthMm / 2;
+    const d = e.offsetAlongMm + e.widthMm / 2;
+    if (Math.min(b, d) - Math.max(a, c) > 1e-6) return e;
+  }
+  return null;
 }
 
 // ---- obstacles --------------------------------------------------------------------------------

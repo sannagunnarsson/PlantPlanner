@@ -70,14 +70,74 @@ export function fromPlacement(position: Vec2, rotationDeg: number, mirrored = fa
   return mirrored ? compose(tr, mirrorX()) : tr;
 }
 
-export type ComponentPlacement = Pick<ComponentElement, 'position' | 'rotationDeg' | 'mirrored' | 'baseElevationMm'>;
+export type ComponentPlacement = Pick<ComponentElement, 'position' | 'rotationDeg' | 'mirrored' | 'baseElevationMm'> & {
+  sizeOverride?: ComponentElement['sizeOverride'];
+};
+
+type DefSize = Pick<ComponentDefinition, 'widthMm' | 'depthMm'> & { heightMm?: number };
+export interface ComponentSize { widthMm: number; depthMm: number; heightMm: number }
+
+/**
+ * THE effective size of a component instance: its `sizeOverride` when set, else the definition's
+ * size. Every footprint / 3D / analysis / export / optimiser consumer reads size through this.
+ */
+export function effectiveComponentSize(inst: Pick<ComponentPlacement, 'sizeOverride'>, def: DefSize): ComponentSize {
+  const o = inst.sizeOverride;
+  if (o) return { widthMm: o.widthMm, depthMm: o.depthMm, heightMm: o.heightMm };
+  return { widthMm: def.widthMm, depthMm: def.depthMm, heightMm: def.heightMm ?? 0 };
+}
+
+/**
+ * Definition-local point adapted to a resized instance. Rule (per axis): a coordinate inside the
+ * definition body scales proportionally (a port on a face stays on that face); one outside keeps
+ * its distance to the nearest face (clearance zones keep their absolute depth). Z uses [0, height].
+ */
+function adaptAxis(v: number, half: number, newHalf: number): number {
+  if (half <= 0 || half === newHalf) return v;
+  if (Math.abs(v) <= half + 1e-9) return (v * newHalf) / half;
+  return Math.sign(v) * (Math.abs(v) - half + newHalf);
+}
+function adaptZ(z: number, h: number, nh: number): number {
+  if (h <= 0 || h === nh || z < 0) return z;
+  return z <= h + 1e-9 ? (z * nh) / h : z - h + nh;
+}
+
+/** Local point of a definition, moved for the instance's size override (identity without one). */
+export function adaptLocalToSize(inst: Pick<ComponentPlacement, 'sizeOverride'>, def: DefSize | undefined, local: Vec3): Vec3 {
+  const o = inst.sizeOverride;
+  if (!o || !def) return local;
+  return {
+    x: adaptAxis(local.x, def.widthMm / 2, o.widthMm / 2),
+    y: adaptAxis(local.y, def.depthMm / 2, o.depthMm / 2),
+    z: def.heightMm === undefined ? local.z : adaptZ(local.z, def.heightMm, o.heightMm),
+  };
+}
+
+/** Zone rectangle (local) adapted to the instance size: extents scale along axes where the zone centre lies within the body. */
+function adaptZone(inst: Pick<ComponentPlacement, 'sizeOverride'>, def: DefSize | undefined, zone: ZoneDef): { center: Vec2; widthMm: number; depthMm: number; minZMm: number; maxZMm: number } {
+  const o = inst.sizeOverride;
+  if (!o || !def) return zone;
+  const c = adaptLocalToSize(inst, def, { x: zone.center.x, y: zone.center.y, z: 0 });
+  const inX = Math.abs(zone.center.x) <= def.widthMm / 2;
+  const inY = Math.abs(zone.center.y) <= def.depthMm / 2;
+  const h = def.heightMm;
+  return {
+    center: { x: c.x, y: c.y },
+    widthMm: inX ? (zone.widthMm * o.widthMm) / def.widthMm : zone.widthMm,
+    depthMm: inY ? (zone.depthMm * o.depthMm) / def.depthMm : zone.depthMm,
+    minZMm: h === undefined ? zone.minZMm : adaptZ(zone.minZMm, h, o.heightMm),
+    maxZMm: h === undefined ? zone.maxZMm : adaptZ(zone.maxZMm, h, o.heightMm),
+  };
+}
 
 export const componentTransform = (inst: ComponentPlacement): Transform2D =>
   fromPlacement(inst.position, inst.rotationDeg, inst.mirrored);
 
-export function componentLocalToWorld(inst: ComponentPlacement, local: Vec3): Vec3 {
-  const p = applyToPoint(componentTransform(inst), local);
-  return { x: p.x, y: p.y, z: local.z + inst.baseElevationMm };
+/** Local -> world. Pass `def` so a size override moves the point (ports, zone centres). */
+export function componentLocalToWorld(inst: ComponentPlacement, local: Vec3, def?: DefSize): Vec3 {
+  const l = adaptLocalToSize(inst, def, local);
+  const p = applyToPoint(componentTransform(inst), l);
+  return { x: p.x, y: p.y, z: l.z + inst.baseElevationMm };
 }
 
 /** Transform a local direction (no translation, z unchanged), normalised. */
@@ -86,22 +146,31 @@ export function componentDirectionToWorld(inst: ComponentPlacement, dir: Vec3): 
   return normalize3({ x: v.x, y: v.y, z: dir.z });
 }
 
-/** CCW world footprint rectangle (definition width along local X, depth along local Y). */
-export function componentFootprint(inst: ComponentPlacement, def: Pick<ComponentDefinition, 'widthMm' | 'depthMm'>): Vec2[] {
+/** CCW world footprint rectangle (effective width along local X, depth along local Y). */
+export function componentFootprint(inst: ComponentPlacement, def: DefSize): Vec2[] {
   // Footprint is symmetric about the origin, so mirroring does not change it.
-  return rectanglePolygon(inst.position, def.widthMm, def.depthMm, inst.rotationDeg);
+  const s = effectiveComponentSize(inst, def);
+  return rectanglePolygon(inst.position, s.widthMm, s.depthMm, inst.rotationDeg);
 }
 
-/** CCW world polygon of a definition zone. */
-export function zoneWorldPolygon(inst: ComponentPlacement, zone: ZoneDef): Vec2[] {
+/** CCW world polygon of a definition zone (adapted to the instance size when `def` is given). */
+export function zoneWorldPolygon(inst: ComponentPlacement, zone: ZoneDef, def?: DefSize): Vec2[] {
   const m = componentTransform(inst);
-  const local = rectanglePolygon(zone.center, zone.widthMm, zone.depthMm, 0);
+  const z = adaptZone(inst, def, zone);
+  const local = rectanglePolygon(z.center, z.widthMm, z.depthMm, 0);
   return ensureCCW(local.map((p) => applyToPoint(m, p)));
 }
 
 /** World z-range of a zone. */
-export function zoneWorldZRange(inst: ComponentPlacement, zone: ZoneDef): { minZ: number; maxZ: number } {
-  return { minZ: inst.baseElevationMm + zone.minZMm, maxZ: inst.baseElevationMm + zone.maxZMm };
+export function zoneWorldZRange(inst: ComponentPlacement, zone: ZoneDef, def?: DefSize): { minZ: number; maxZ: number } {
+  const z = adaptZone(inst, def, zone);
+  return { minZ: inst.baseElevationMm + z.minZMm, maxZ: inst.baseElevationMm + z.maxZMm };
+}
+
+/** Local zone rectangle of an instance (centre + size, adapted to the size override). */
+export function zoneLocalRect(inst: ComponentPlacement, zone: ZoneDef, def?: DefSize): { center: Vec2; widthMm: number; depthMm: number } {
+  const z = adaptZone(inst, def, zone);
+  return { center: z.center, widthMm: z.widthMm, depthMm: z.depthMm };
 }
 
 export interface PortWorld {
@@ -110,7 +179,7 @@ export interface PortWorld {
   direction: Vec3;
 }
 
-/** World position/direction of a port. `_def` is accepted for API symmetry (future parametric ports). */
-export function portWorld(inst: ComponentPlacement, _def: ComponentDefinition | undefined, port: PortDef): PortWorld {
-  return { position: componentLocalToWorld(inst, port.local), direction: componentDirectionToWorld(inst, port.direction) };
+/** World position/direction of a port (moved with the instance's size override, see adaptLocalToSize). */
+export function portWorld(inst: ComponentPlacement, def: ComponentDefinition | undefined, port: PortDef): PortWorld {
+  return { position: componentLocalToWorld(inst, port.local, def), direction: componentDirectionToWorld(inst, port.direction) };
 }

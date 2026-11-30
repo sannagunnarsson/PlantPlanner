@@ -33,7 +33,7 @@ import type {
   ComponentDefinition, ComponentElement, Element, Id, ObstacleElement, OpeningElement, Project, RoomElement, Vec2, WallElement,
 } from '@/domain/schema';
 import {
-  EPS, add, area, boundingBox, centroid, componentFootprint, distancePointSegment, ensureCCW, offsetPolygon, openingWorld,
+  EPS, add, area, boundingBox, centroid, componentFootprint, effectiveComponentSize, distancePointSegment, ensureCCW, offsetPolygon, openingWorld,
   orientedBoxPrism, perp, pointPolygonRelation, polygonEdges, polygonsOverlap, scale, segmentIntersection, sub, wallDirection,
   wallLength, wallNormal, zoneWorldPolygon, zoneWorldZRange,
   type BBox, type Polygon, type Prism,
@@ -273,7 +273,7 @@ function buildModel(project: Project): Model {
     const def = project.componentDefinitions[el.definitionId];
     if (!def) continue;
     const body = solid(el.id, 'component', el.levelId, {
-      footprint: componentFootprint(el, def), minZ: el.baseElevationMm, maxZ: el.baseElevationMm + def.heightMm,
+      footprint: componentFootprint(el, def), minZ: el.baseElevationMm, maxZ: el.baseElevationMm + effectiveComponentSize(el, def).heightMm,
     });
     components.push({ el, def, body });
     solids.push(body);
@@ -319,7 +319,7 @@ function headroomRule(m: Model, out: Issue[]): void {
     if (CEILING_PENETRATING.has(c.def.category)) continue;
     const room = roomAt(m, c.el.levelId, c.el.position);
     if (!room) continue;
-    const top = c.el.baseElevationMm + c.def.heightMm;
+    const top = c.el.baseElevationMm + effectiveComponentSize(c.el, c.def).heightMm;
     const ceiling = room.floorElevationMm + room.ceilingHeightMm;
     if (top > ceiling + EPS) {
       out.push(issue('layout.headroom', 'collision', [c.el.id, room.id], c.el.position, {
@@ -353,8 +353,8 @@ function worldZones(m: Model): WorldZone[] {
   const zones: WorldZone[] = [];
   for (const c of m.components) {
     for (const z of c.def.zones) {
-      const polygon = zoneWorldPolygon(c.el, z);
-      const { minZ, maxZ } = zoneWorldZRange(c.el, z);
+      const polygon = zoneWorldPolygon(c.el, z, c.def);
+      const { minZ, maxZ } = zoneWorldZRange(c.el, z, c.def);
       zones.push({ owner: c, name: z.name || z.id, kind: z.kind, polygon, bbox: boundingBox(polygon), minZ, maxZ });
     }
   }

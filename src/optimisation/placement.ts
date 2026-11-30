@@ -34,7 +34,7 @@ import type {
   ComponentDefinition, ComponentElement, Element, Id, NetworkKind, ObstacleElement, OpeningElement, Project, RoomElement, Vec2, Vec3, WallElement,
 } from '@/domain/schema';
 import {
-  EPS, area, boundingBox, componentFootprint, componentLocalToWorld, ensureCCW, openingWorld, orientedBoxPrism,
+  EPS, area, boundingBox, componentFootprint, effectiveComponentSize, componentLocalToWorld, ensureCCW, openingWorld, orientedBoxPrism,
   pointPolygonRelation, polygonDistance, polygonsOverlap, wallLength, zoneWorldPolygon, zoneWorldZRange,
   type BBox, type Prism,
 } from '@/geometry';
@@ -303,10 +303,10 @@ function buildContext(project: Project, req: PlacementRequest): ContextResult {
     if (c.type !== 'component') continue;
     const d = project.componentDefinitions[c.definitionId];
     if (!d) continue;
-    solids.push(mkSolid(c.id, 'component', { footprint: componentFootprint(c, d), minZ: c.baseElevationMm, maxZ: c.baseElevationMm + d.heightMm }));
+    solids.push(mkSolid(c.id, 'component', { footprint: componentFootprint(c, d), minZ: c.baseElevationMm, maxZ: c.baseElevationMm + effectiveComponentSize(c, d).heightMm }));
     for (const z of d.zones) {
-      const polygon = zoneWorldPolygon(c, z);
-      const { minZ, maxZ } = zoneWorldZRange(c, z);
+      const polygon = zoneWorldPolygon(c, z, d);
+      const { minZ, maxZ } = zoneWorldZRange(c, z, d);
       zones.push({ ownerId: c.id, polygon, bbox: boundingBox(polygon), minZ, maxZ });
     }
   }
@@ -335,7 +335,7 @@ function buildContext(project: Project, req: PlacementRequest): ContextResult {
     ctx: {
       project, target: el, def, room, roomBBox: boundingBox(room.outline), levelRooms, solids, walls: wallSolids, zones, doors,
       connections: buildConnections(project, el), portFlow,
-      minZ: el.baseElevationMm, maxZ: el.baseElevationMm + def.heightMm, baselineAccess,
+      minZ: el.baseElevationMm, maxZ: el.baseElevationMm + effectiveComponentSize(el, def).heightMm, baselineAccess,
       exempt: CEILING_PENETRATING.has(def.category),
     },
   };
@@ -343,11 +343,11 @@ function buildContext(project: Project, req: PlacementRequest): ContextResult {
 
 function localShape(ctx: Context, rotationDeg: number): LocalShape {
   const o = { x: 0, y: 0 };
-  const inst = { position: o, rotationDeg, mirrored: ctx.target.mirrored, baseElevationMm: ctx.target.baseElevationMm };
+  const inst = { position: o, rotationDeg, mirrored: ctx.target.mirrored, baseElevationMm: ctx.target.baseElevationMm, sizeOverride: ctx.target.sizeOverride };
   const footprint = ensureCCW(componentFootprint(inst, ctx.def));
   const b = boundingBox(footprint);
-  const zones = ctx.def.zones.map((z) => ({ polygon: zoneWorldPolygon(inst, z), ...zoneWorldZRange(inst, z) }));
-  const ports = new Map(ctx.def.ports.map((p) => [p.id, componentLocalToWorld(inst, p.local)] as const));
+  const zones = ctx.def.zones.map((z) => ({ polygon: zoneWorldPolygon(inst, z, ctx.def), ...zoneWorldZRange(inst, z, ctx.def) }));
+  const ports = new Map(ctx.def.ports.map((p) => [p.id, componentLocalToWorld(inst, p.local, ctx.def)] as const));
   return { rotationDeg, footprint, half: { x: Math.max(-b.minX, b.maxX), y: Math.max(-b.minY, b.maxY) }, zones, ports };
 }
 

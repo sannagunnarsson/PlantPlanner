@@ -90,7 +90,7 @@ export function createRouteTool(): InteractiveTool {
   };
 
   /** Add a point at plan position `at`, attaching to a port when one is there. */
-  const addAt = (at: Vec2, ctx: ToolContext, o: { sourceIds?: readonly string[]; tolMm: number; plain?: boolean }) => {
+  const addAt = (at: Vec2, ctx: ToolContext, o: { sourceIds?: readonly string[]; tolMm: number; plain?: boolean; pointer?: boolean }) => {
     const port = o.plain ? null : findPortAt(portsOf(ctx), at, o.tolMm, { zHint: z, ...(o.sourceIds ? { sourceIds: o.sourceIds } : {}) });
     const decision = decideAttach(port, network, canConnect);
     if (points.length === 0) {
@@ -126,7 +126,8 @@ export function createRouteTool(): InteractiveTool {
     }
     const p = to3(at, z);
     if (samePoint3(points[points.length - 1]!, p)) {
-      ctx.error(t('route.err.dup'));
+      // A repeated click (e.g. the second half of a double-click that finishes the route) is ignored silently.
+      if (!o.pointer) ctx.error(t('route.err.dup'));
       return;
     }
     points = pushPoint3(points, p);
@@ -157,7 +158,8 @@ export function createRouteTool(): InteractiveTool {
       if (restoreOrtho && ui.snap.ortho) ui.setSnap({ ortho: false });
       restoreOrtho = false;
     },
-    onPointerDown: (p, ctx) => addAt(p.world, ctx, { tolMm: PORT_PICK_PX / ctx.scale, ...(p.snap?.kind === 'port' ? { sourceIds: p.snap.sourceIds } : {}) }),
+    onPointerDown: (p, ctx) => addAt(p.world, ctx, { pointer: true, tolMm: PORT_PICK_PX / ctx.scale, ...(p.snap?.kind === 'port' ? { sourceIds: p.snap.sourceIds } : {}) }),
+    ownLabel: () => points.length > 0,
     onPointerMove: (p, ctx) => {
       cursor = p.world;
       const port = findPortAt(portsOf(ctx), p.world, PORT_PICK_PX / ctx.scale, { zHint: z, ...(p.snap?.kind === 'port' ? { sourceIds: p.snap.sourceIds } : {}) });

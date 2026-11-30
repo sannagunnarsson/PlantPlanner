@@ -8,3 +8,4 @@ export * from './snapping';
 export * from './collision';
 export * from './calibration';
 export * from './units';
+export * from './grips';

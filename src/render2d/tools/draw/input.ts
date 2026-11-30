@@ -14,6 +14,8 @@ export type PointInputResult = { ok: true; point: Vec2 } | { ok: false; error: P
 /** Resolve typed point input. `cursor` is the last pointer position (for the plain-length direction). */
 export function parsePointInput(text: string, anchor: Vec2 | null, cursor: Vec2 | null, fallbackDir?: Vec2): PointInputResult {
   const s = text.trim();
+  // "6000,0" after a first point: Swedish decimal comma (a length of 6000.0 mm) or "x,y"? Never guess.
+  if (anchor && /^[+-]?\d+,\d+$/.test(s)) return { ok: false, error: 'ambiguous-separator' };
   // With an anchor, a single length ("2,5 m") is direct distance entry, even though the
   // coordinate grammar would read "2,5" as the point (2; 5). Use ';' for coordinates.
   if (anchor && !/[;<@]/.test(s) && parseLength(s).ok) return lengthAlong(parseLength(s), anchor, cursor, fallbackDir);

@@ -151,6 +151,14 @@ export const ComponentElement = ElementBase.extend({
   baseElevationMm: z.number().default(0),
   rotationDeg: z.number().default(0),
   mirrored: z.boolean().default(false),
+  /**
+   * Per-instance size (mm) overriding the definition's width/depth/height; absent or null = type size.
+   * Optional and additive: no schema bump needed. Read it only through geometry.effectiveComponentSize.
+   */
+  sizeOverride: z
+    .object({ widthMm: z.number().positive(), depthMm: z.number().positive(), heightMm: z.number().positive() })
+    .nullable()
+    .optional(),
   /** Instance overrides of definition parameters (same keys as definition.parameters). */
   parameterOverrides: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])).default({}),
 });

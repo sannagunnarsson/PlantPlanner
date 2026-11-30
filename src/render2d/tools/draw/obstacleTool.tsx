@@ -4,7 +4,7 @@
  * size (next point = centre). "r 30" sets the rotation, "h 3000" the height, kind by keyword.
  */
 import type { Vec2 } from '@/domain/schema';
-import { parseLength, rectanglePolygon } from '@/geometry';
+import { dist, parseLength, rectanglePolygon } from '@/geometry';
 import { formatNumber, t } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
 import { addElements } from '@/commands/elements';
@@ -13,6 +13,7 @@ import type { InteractiveTool, ToolContext } from '../types';
 import { angleOption, keyword, lengthOption, looksLikePoint, matchOption, parsePointInput } from './input';
 import { buildObstacle, nextRoomNumber, OBSTACLE_DEFAULTS, rectFromCorners, type ObstacleKind } from './logic';
 import { PGroup, PPolyline, PVertex } from './preview';
+import { RectSizeLabel } from './sizeLabel';
 
 export const OBSTACLE_KINDS: Record<string, ObstacleKind> = {
   column: 'column', pelare: 'column',
@@ -21,6 +22,9 @@ export const OBSTACLE_KINDS: Record<string, ObstacleKind> = {
   stair: 'stair', trappa: 'stair',
   slope: 'slope', ramp: 'slope',
 };
+
+const SAME_PX = 4;
+const DRAG_PX = 6;
 
 export function createObstacleTool(): InteractiveTool {
   let kind: ObstacleKind = 'obstacle';
@@ -63,6 +67,20 @@ export function createObstacleTool(): InteractiveTool {
     }
   };
 
+  /**
+   * Pointer variant: a second click on the first corner (the second half of a double-click, or a
+   * click without moving) is ignored instead of reporting a zero size; a press-drag-release
+   * draws the rectangle in one gesture.
+   */
+  let pressedFirst = false;
+  const pointerPoint = (p: { world: Vec2; raw: Vec2 }, ctx: ToolContext) => {
+    pressedFirst = false;
+    if (!size && first && dist(p.raw, first) <= SAME_PX / ctx.scale) return;
+    const hadFirst = !!first || !!size;
+    point(p.world, ctx);
+    pressedFirst = !hadFirst;
+  };
+
   return {
     id: 'obstacle',
     prompt: () => {
@@ -71,10 +89,16 @@ export function createObstacleTool(): InteractiveTool {
       return t(first ? 'canvas.obstacle.second' : 'canvas.obstacle.first', vars);
     },
     anchor: () => first,
+    ownLabel: () => !!first,
     onDeactivate: () => {
       first = null;
     },
-    onPointerDown: (p, ctx) => point(p.world, ctx),
+    onPointerDown: (p, ctx) => pointerPoint(p, ctx),
+    onPointerUp: (p, ctx) => {
+      if (!pressedFirst) return;
+      pressedFirst = false;
+      if (first && dist(p.raw, first) > DRAG_PX / ctx.scale) create(p.world, ctx);
+    },
     onPointerMove: (p, ctx) => {
       cursor = p.world;
       ctx.refresh();
@@ -151,6 +175,7 @@ export function createObstacleTool(): InteractiveTool {
         <PGroup testId="tool-preview-obstacle">
           {rect && <PPolyline points={rectanglePolygon(rect.position, rect.widthMm, rect.depthMm, rotationDeg)} closed fill="var(--color-accent)" />}
           {first && <PVertex at={first} />}
+          {first && !size && <RectSizeLabel a={first} b={cursor} rotationDeg={rotationDeg} />}
         </PGroup>
       );
     },

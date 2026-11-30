@@ -57,6 +57,11 @@ export function createComponentTool(): InteractiveTool {
     },
     onPointerDown: (p, ctx) => place(p.world, ctx),
     onKey: (key, ctx) => {
+      // Esc leaves the tool but keeps the just placed component selected (the global Esc would clear it).
+      if (key === 'Escape') {
+        ctx.exit();
+        return true;
+      }
       if (key === ' ' || key === 'Tab') {
         rotate(rotationDeg + 90, ctx);
         return true;

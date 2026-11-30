@@ -4,7 +4,7 @@
  */
 import type { Id, Project, RouteElement, Vec2, Vec3, WallElement } from '@/domain/schema';
 import {
-  EPS, componentFootprint, dist3, ensureCCW, lerp3, radToDeg, segmentIntersection, sub3, wallOutline, orientedBoxPrism, offsetPolygon, openingWorld,
+  EPS, componentFootprint, effectiveComponentSize, dist3, ensureCCW, lerp3, radToDeg, segmentIntersection, sub3, wallOutline, orientedBoxPrism, offsetPolygon, openingWorld,
   type Prism,
 } from '@/geometry';
 import { isElementVisible } from '@/commands/visibility';
@@ -148,7 +148,7 @@ function collectObstacles(project: Project): Obstacle[] {
       if (!def) continue;
       out.push({
         id: el.id,
-        prism: { footprint: componentFootprint(el, def), minZ: el.baseElevationMm, maxZ: el.baseElevationMm + def.heightMm },
+        prism: { footprint: componentFootprint(el, def), minZ: el.baseElevationMm, maxZ: el.baseElevationMm + effectiveComponentSize(el, def).heightMm },
       });
     }
   }

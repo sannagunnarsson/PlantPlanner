@@ -167,3 +167,6 @@ button.pp-row.is-selected { background: var(--color-accent-soft); }
 .pp-tree-menu .pp-kbd { margin-left: auto; color: var(--color-ink-3); padding-left: 16px; }
 .pp-tree-menu hr { border: 0; border-top: 1px solid var(--color-rule); margin: 3px 2px; }
 .pp-impact { margin: 6px 0 0; padding-left: 16px; }
+/* Inline text-style action inside hint text. */
+.pp-link { background: none; border: 0; padding: 0; color: var(--color-accent); text-decoration: underline; cursor: pointer; font: inherit; }
+.pp-link:disabled { color: var(--color-ink-3); cursor: default; text-decoration: none; }
