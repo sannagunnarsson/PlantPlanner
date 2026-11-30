@@ -162,7 +162,22 @@ export async function loadDemo(): Promise<void> {
   }
   try {
     const m = await loader();
-    await adopt(m.createDemoProject());
+    const demo = m.createDemoProject();
+    // Never overwrite a demo the user has edited: open a fresh copy beside it instead.
+    if (useProjectStore.getState().dirty) await saveNow(true); // unsaved edits count as edits too
+    const stored = await loadProject(demo.id);
+    const edited = !!stored && stored.updatedAt !== stored.createdAt;
+    await adopt(edited ? { ...demo, id: newId('prj') } : demo);
+  } catch (e) {
+    notify(t('shell.notice.error', { msg: msg(e) }), 'error');
+  }
+}
+
+/** Open the built-in fictional example as a new project (fresh id, so existing work is never overwritten). */
+export async function loadExample(): Promise<void> {
+  try {
+    const m = await import('@/demo/exampleProject');
+    await adopt(m.createExampleProject(newId('prj')));
   } catch (e) {
     notify(t('shell.notice.error', { msg: msg(e) }), 'error');
   }

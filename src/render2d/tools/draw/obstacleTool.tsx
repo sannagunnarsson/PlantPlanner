@@ -90,6 +90,7 @@ export function createObstacleTool(): InteractiveTool {
     },
     anchor: () => first,
     ownLabel: () => !!first,
+    freePoint: () => !!first,
     onDeactivate: () => {
       first = null;
     },

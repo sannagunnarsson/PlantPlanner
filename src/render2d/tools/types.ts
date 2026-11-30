@@ -64,6 +64,10 @@ export interface InteractiveTool {
   anchor: (ctx: ToolContext) => Vec2 | null;
   /** Snap candidates to exclude (e.g. the element being edited). */
   excludeFromSnap?: (ctx: ToolContext) => Id[];
+  /** Rank wall face corners above centreline endpoints (room outline on the inner face). */
+  preferFaceCorners?: () => boolean;
+  /** True when the next point is free (opposite rectangle corner): no ortho/angle/perpendicular from the anchor. */
+  freePoint?: () => boolean;
   onActivate?: (ctx: ToolContext) => void;
   /** Called when the tool is left (Esc, other tool). Must discard uncommitted state. */
   onDeactivate?: (ctx: ToolContext) => void;

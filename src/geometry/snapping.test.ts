@@ -63,6 +63,50 @@ describe('findSnap priority', () => {
   });
 });
 
+describe('wall face corners', () => {
+  // L joint at the origin: inner corner (100,100), outer corner (-100,-100).
+  const c = buildSnapCandidates([wall('a', 0, 0, 4000, 0), wall('b', 0, 0, 0, 3000)], {});
+  const s: SnapSettings = { ...all, grid: false };
+  it('are mitred and kept apart from endpoints', () => {
+    for (const p of [{ x: 100, y: 100 }, { x: -100, y: -100 }]) {
+      expect(c.faceCorners.some((f) => Math.hypot(f.point.x - p.x, f.point.y - p.y) < 1e-6)).toBe(true);
+      expect(c.endpoints.some((f) => f.point.x === p.x && f.point.y === p.y)).toBe(false);
+    }
+  });
+  it('lose to the centreline endpoint by default, win when preferred', () => {
+    expect(findSnap({ x: 70, y: 70 }, c, s, 100)).toMatchObject({ kind: 'endpoint', point: { x: 0, y: 0 } });
+    expect(findSnap({ x: 70, y: 70 }, c, { ...s, preferFaceCorners: true }, 100)?.kind).toBe('face-corner');
+    expect(findSnap({ x: 95, y: 95 }, c, s, 40)?.kind).toBe('face-corner');
+  });
+  it('mitres different thicknesses', () => {
+    const thin = { ...wall('b', 0, 0, 0, 3000), thicknessMm: 100 } as Element;
+    const k = buildSnapCandidates([wall('a', 0, 0, 4000, 0), thin], {});
+    expect(k.faceCorners.some((f) => Math.abs(f.point.x - 50) < 1e-6 && Math.abs(f.point.y - 100) < 1e-6)).toBe(true);
+  });
+});
+
+describe('draw-tool rules', () => {
+  const s: SnapSettings = { ...all, drawing: true, ortho: true, from: { x: 1000, y: 1000 } };
+  it('object snaps off the ortho ray do not pull the point off it', () => {
+    const c = buildSnapCandidates([wall('a', 3000, 1060, 6000, 1060)], {});
+    expect(findSnap({ x: 2990, y: 1050 }, c, { ...s, drawing: false }, 100)?.point.y).toBe(1060);
+    expect(findSnap({ x: 2990, y: 1050 }, c, s, 100)?.point.y).toBeCloseTo(1000);
+  });
+  it('crossings and points on the ray still snap; ports are exempt', () => {
+    expect(findSnap({ x: 2110, y: 1020 }, cands, s, 50)).toMatchObject({ kind: 'intersection', point: { x: 2100, y: 1000 } });
+    const c = buildSnapCandidates([wall('a', 3000, 1000, 3000, 4000)], {});
+    expect(findSnap({ x: 3020, y: 1010 }, c, s, 50)).toMatchObject({ kind: 'endpoint', point: { x: 3000, y: 1000 } });
+    expect(findSnap({ x: 4805, y: 5010 }, cands, s, 50)?.kind).toBe('port');
+  });
+  it('a grid finer than the aperture does not pull', () => {
+    const fine: SnapSettings = { ...all, drawing: true, gridSizeMm: 10 };
+    const none = buildSnapCandidates([], {});
+    expect(findSnap({ x: 123, y: 456 }, none, fine, 100)).toBeNull();
+    expect(findSnap({ x: 123.4, y: 3 }, none, { ...fine, ortho: true, from: { x: 0, y: 0 } }, 100)).toMatchObject({ kind: 'ortho', point: { x: 123, y: 0 } });
+    expect(findSnap({ x: 123, y: 456 }, none, { ...fine, gridSizeMm: 100 }, 100)?.kind).toBe('grid');
+  });
+});
+
 describe('applyOrthoAndAngle', () => {
   it('ortho picks dominant axis', () => {
     expect(applyOrthoAndAngle({ x: 0, y: 0 }, { x: 30, y: 100 }, true, 0)).toEqual({ x: 0, y: 100 });

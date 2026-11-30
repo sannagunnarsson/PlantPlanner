@@ -104,16 +104,21 @@ export function buildRoom(outline: readonly Vec2[], o: RoomOptions): RoomElement
   };
 }
 
-/** Next free "Rum N" number: one more than the highest N already used by "<prefix> N" names, else count+1. */
+/**
+ * Next free "Rum N" number: one more than the highest N used by "<prefix> N" names. Rooms also count
+ * renamed ones (max(N)+1 vs count+1), so renaming "Rum 1" does not make the next room "Rum 1" again.
+ */
 export function nextRoomNumber(elements: Readonly<Record<Id, Element>>, prefix: string, type: Element['type'] = 'room'): number {
   let max = 0;
+  let count = 0;
   const re = new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(\\d+)$`);
   for (const e of Object.values(elements)) {
     if (e.type !== type) continue;
+    count++;
     const m = re.exec(e.name.trim());
     if (m) max = Math.max(max, Number(m[1]));
   }
-  return max + 1;
+  return (type === 'room' ? Math.max(max, count) : max) + 1;
 }
 
 /** Give unnamed new elements sequential "<prefix> N" names, continuing after names already in use. */

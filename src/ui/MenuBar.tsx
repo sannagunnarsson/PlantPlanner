@@ -18,7 +18,7 @@ import { runCommand, zoomBy, zoomExtents } from './commandLine';
 import { openExportDialog } from '@/ui/export';
 import { presetRouteNetwork } from '@/render2d/tools/route';
 import type { NetworkKind } from '@/domain/schema';
-import { exportCurrent, pickAndImport, loadDemo, saveNow } from '@/app/projectSession';
+import { exportCurrent, pickAndImport, loadDemo, loadExample, saveNow } from '@/app/projectSession';
 
 const ROUTE_NETWORKS: [NetworkKind, string][] = [
   ['fuel', 'bränsle'], ['water-supply', 'framledning'], ['water-return', 'retur'], ['ventilation', 'ventilation'],
@@ -80,6 +80,7 @@ function useMenus(): Menu[] {
         { label: t('shell.file.importReference'), disabled: !has, onSelect: () => void openReferenceImagePicker() },
         'sep',
         { label: t('shell.file.demo'), onSelect: () => void loadDemo() },
+        { label: t('shell.file.example'), onSelect: () => void loadExample() },
       ],
     },
     {

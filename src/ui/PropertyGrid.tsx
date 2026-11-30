@@ -7,12 +7,13 @@ import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
 import { setElementAlternatives } from '@/commands/alternatives';
 import { isEditable, setLocked, updateElement } from '@/commands/elements';
-import { setRoomOutline, setWallLengthAngle, validateOutline } from '@/commands/modify';
-import { angleDeg, area, effectiveComponentSize, perimeter, wallDirection, wallLength } from '@/geometry';
-import { setComponentSize } from '@/commands/geometryEdit';
+import { setRoomOutline, validateOutline } from '@/commands/modify';
+import { angleDeg, area, effectiveComponentSize, isWallPlanValid, perimeter, planWallEdit, roundVec, wallDirection, wallLength } from '@/geometry';
+import { setComponentSize, setWallEndpoint } from '@/commands/geometryEdit';
 import type { Vec2 } from '@/domain/schema';
 import type { Element, Project } from '@/domain/schema';
 import { fmtMm } from './format';
+import { useShellStore } from './shellStore';
 import { patchElements } from './layerCommands';
 import { layerName } from './layerNames';
 import { RouteProps } from './props/RouteProps';
@@ -72,16 +73,18 @@ function ReadOnly({ label, value, unit }: { label: string; value: string; unit?:
 function NumField({ label, value, unit, onCommit, disabled, decimals = 0, min }: {
   label: string; value: number; unit?: string; onCommit: (v: number) => void; disabled?: boolean; decimals?: number; min?: number;
 }) {
+  // Plant layouts: 1 km is a generous bound that catches typing mistakes such as extra zeros.
+  const max = unit === MM ? MAX_MM : undefined;
   const [err, setErr] = useState<string | null>(null);
   return (
     <Prop label={label} error={err}>
-      <NumInput label={label} value={value} decimals={decimals} min={min} disabled={disabled} onCommit={onCommit} onErrorChange={setErr} />
+      <NumInput label={label} value={value} decimals={decimals} min={min ?? (max === undefined ? undefined : -max)} max={max} disabled={disabled} onCommit={onCommit} onErrorChange={setErr} />
       {unit && <span className="pp-unit">{unit}</span>}
     </Prop>
   );
 }
 
-function TextField({ label, value, onCommit, disabled, dataProp }: { label: string; value: string; onCommit: (v: string) => void; disabled?: boolean; dataProp?: string }) {
+function TextField({ label, value, onCommit, disabled, dataProp, required }: { label: string; value: string; onCommit: (v: string) => void; disabled?: boolean; dataProp?: string; required?: boolean }) {
   const scope = useContext(FieldScope);
   const [draft, setDraft] = useState<{ scope: string; base: string; text: string } | null>(null);
   const [focused, setFocused] = useState(false);
@@ -96,7 +99,7 @@ function TextField({ label, value, onCommit, disabled, dataProp }: { label: stri
         onBlur={() => {
           setFocused(false);
           if (cancelled.current) { cancelled.current = false; setDraft(null); return; }
-          if (live && live.text !== value) onCommit(live.text);
+          if (live && live.text !== value && !(required && !live.text.trim())) onCommit(live.text); // an empty required name reverts
           setDraft(null);
         }}
         onKeyDown={(e) => {
@@ -235,6 +238,7 @@ function VertexRow({ i, p, disabled, canRemove, onX, onY, onAdd, onRemove, onErr
 /* ---------- single selection ---------- */
 
 const MM = 'mm';
+const MAX_MM = 1_000_000;
 
 function SingleProps({ project, el }: { project: Project; el: Element }) {
   const t = useT();
@@ -257,6 +261,25 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
       options={options.map((o) => [o, t(`${prefix}.${o}`)])} />
   );
 
+  // Wall ends use the same command as the canvas grips, so connected walls and hosted openings follow.
+  const moveWallEnd = (end: 0 | 1, to: Vec2) => {
+    if (el.type !== 'wall') return;
+    const other = end === 0 ? el.end : el.start;
+    const plan = planWallEdit(project.elements, [{ wallId: el.id, end, to }], (e) => isEditable(project, e));
+    if (Math.hypot(other.x - to.x, other.y - to.y) < 1 || !isWallPlanValid(plan)) { useShellStore.getState().notify(t('shell.err.wallTooShort'), 'error'); return; }
+    execute(setWallEndpoint(el.id, end, to));
+  };
+  const polar = (from: Vec2, length: number, deg: number): Vec2 => {
+    const r = (deg * Math.PI) / 180;
+    return roundVec({ x: from.x + Math.cos(r) * length, y: from.y + Math.sin(r) * length });
+  };
+  const wallPoint = (label: string, end: 0 | 1, p: Vec2) => (
+    <>
+      <NumField label={`${label} X`} value={p.x} unit={MM} disabled={!editable} onCommit={(v) => moveWallEnd(end, { ...p, x: v })} />
+      <NumField label={`${label} Y`} value={p.y} unit={MM} disabled={!editable} onCommit={(v) => moveWallEnd(end, { ...p, y: v })} />
+    </>
+  );
+
   let geometry: ReactNode = null;
   switch (el.type) {
     case 'wall': {
@@ -264,12 +287,12 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
       const ang = len > 0 ? angleDeg(wallDirection(el)) : 0;
       geometry = (
         <>
-          {vec(t('shell.f.start'), 'start', el.start)}
-          {vec(t('shell.f.end'), 'end', el.end)}
+          {wallPoint(t('shell.f.start'), 0, el.start)}
+          {wallPoint(t('shell.f.end'), 1, el.end)}
           <NumField label={t('shell.f.length')} value={len} unit={MM} min={1} decimals={1} disabled={!editable}
-            onCommit={(v) => execute(setWallLengthAngle(el.id, v, ang))} />
+            onCommit={(v) => moveWallEnd(1, polar(el.start, v, ang))} />
           <NumField label={t('mod.prop.angle')} value={ang} unit="°" decimals={2} disabled={!editable}
-            onCommit={(v) => execute(setWallLengthAngle(el.id, len, v))} />
+            onCommit={(v) => moveWallEnd(1, polar(el.start, len, v))} />
           {num(t('shell.f.thickness'), el.thicknessMm, 'thicknessMm', { min: 1 })}
           {num(t('shell.f.height'), el.heightMm, 'heightMm', { min: 1 })}
           {num(t('shell.f.baseElevation'), el.baseElevationMm, 'baseElevationMm')}
@@ -309,7 +332,7 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
         <>
           {sel(t('shell.f.obstacleKind'), 'obstacleKind', el.obstacleKind, 'shell.obstacleKind', ['column', 'beam', 'obstacle', 'stair', 'slope'])}
           {vec(t('shell.f.position'), 'position', el.position)}
-          {num(t('shell.f.rotation'), el.rotationDeg, 'rotationDeg', { unit: '°', decimals: 1 })}
+          {<NumField label={t('shell.f.rotation')} value={el.rotationDeg} unit="°" decimals={1} disabled={!editable} onCommit={(v) => set({ rotationDeg: ((v % 360) + 360) % 360 } as Partial<Element>)} />}
           {num(t('shell.f.width'), el.widthMm, 'widthMm', { min: 1 })}
           {num(t('shell.f.depth'), el.depthMm, 'depthMm', { min: 1 })}
           {num(t('shell.f.height'), el.heightMm, 'heightMm', { min: 1 })}
@@ -343,7 +366,7 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
           })()}
           {vec(t('shell.f.position'), 'position', el.position)}
           {num(t('shell.f.baseElevation'), el.baseElevationMm, 'baseElevationMm')}
-          {num(t('shell.f.rotation'), el.rotationDeg, 'rotationDeg', { unit: '°', decimals: 1 })}
+          {<NumField label={t('shell.f.rotation')} value={el.rotationDeg} unit="°" decimals={1} disabled={!editable} onCommit={(v) => set({ rotationDeg: ((v % 360) + 360) % 360 } as Partial<Element>)} />}
           <CheckField label={t('shell.f.mirrored')} value={el.mirrored} disabled={!editable} onCommit={(v) => set({ mirrored: v } as Partial<Element>)} />
         </>
       );
@@ -374,7 +397,7 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
       {!editable && <div className="pp-empty" style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-rule)' }}>{t('shell.props.lockedHint')}</div>}
       <Group title={t('shell.props.identity')}>
         <ReadOnly label={t('shell.f.type')} value={t(`shell.type.${el.type}`)} />
-        <TextField label={t('shell.f.name')} value={el.name} disabled={!editable} dataProp="name" onCommit={(v) => set({ name: v })} />
+        <TextField label={t('shell.f.name')} value={el.name} disabled={!editable} dataProp="name" required onCommit={(v) => set({ name: v })} />
         <SelectField label={t('shell.f.level')} value={el.levelId} disabled={!editable} onCommit={(v) => set({ levelId: v })} options={project.levels.map((l) => [l.id, l.name])} />
         <SelectField label={t('shell.f.layer')} value={el.layerId} disabled={!editable} onCommit={(v) => set({ layerId: v })} options={project.layers.map((l) => [l.id, layerName(l, t)])} />
         <AlternativeField project={project} els={[el]} disabled={!editable} />

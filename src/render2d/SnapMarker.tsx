@@ -5,7 +5,7 @@ const R = 6;
 
 /**
  * Snap glyph (12 px) at a screen position, accent colour with a paper halo so it stays visible on
- * walls: square endpoint, triangle midpoint, X intersection, circle centre, perpendicular symbol,
+ * walls: square endpoint, L wall-face corner, triangle midpoint, X intersection, circle centre, perpendicular symbol,
  * hourglass nearest, diamond port.
  */
 export function SnapMarker({ x, y, kind }: { x: number; y: number; kind: SnapKind }) {
@@ -13,6 +13,9 @@ export function SnapMarker({ x, y, kind }: { x: number; y: number; kind: SnapKin
   switch (kind) {
     case 'endpoint':
       d = `M${-R} ${-R}H${R}V${R}H${-R}Z`;
+      break;
+    case 'face-corner':
+      d = `M${-R} ${R}V${-R}H${R}`;
       break;
     case 'port':
       d = `M0 ${-R - 1}L${R + 1} 0L0 ${R + 1}L${-R - 1} 0Z`;

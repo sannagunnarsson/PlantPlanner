@@ -134,3 +134,19 @@ describe('geometry edit commands', () => {
     expect(el<Element & { type: 'component' }>('c').sizeOverride).toBeUndefined();
   });
 });
+
+describe('degenerate results are refused', () => {
+  it('a wall edit never collapses a connected wall', () => {
+    setup([wall('a', 0, 0, 4000, 0), wall('b', 4000, 0, 4000, 3000)]);
+    st().execute(setWallEndpoint('a', 1, { x: 4000, y: 3000 })); // would give b zero length
+    expect(el<WallElement>('a').end).toEqual({ x: 4000, y: 0 });
+    expect(el<WallElement>('b').start).toEqual({ x: 4000, y: 0 });
+    st().execute(setWallEndpoint('a', 1, { x: 4200, y: 0 }));
+    expect(el<WallElement>('b').start).toEqual({ x: 4200, y: 0 });
+  });
+  it('a route point cannot be placed on its neighbour', () => {
+    setup([route('r')]);
+    st().execute(setRoutePoint('r', 1, { x: 0, y: 0 }));
+    expect(el<RouteElement>('r').points[1]).toMatchObject({ x: 1000, y: 0 });
+  });
+});

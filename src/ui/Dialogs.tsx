@@ -10,7 +10,7 @@ import { addAlternative, renameAlternative, deleteAlternative, elementsOnlyInAlt
 import { newId } from '@/commands/elements';
 import { useShellStore } from './shellStore';
 import {
-  newProject, openProject, duplicateById, duplicateCurrent, deleteById, saveNamedVersion, restoreVersion, pickAndImport, loadDemo, listAll, type ImportError,
+  newProject, openProject, duplicateById, duplicateCurrent, deleteById, saveNamedVersion, restoreVersion, pickAndImport, loadDemo, loadExample, listAll, type ImportError,
 } from '@/app/projectSession';
 
 function Dialog({ title, onClose, children, footer, closable = true }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; closable?: boolean }) {
@@ -197,6 +197,7 @@ function ProjectsDialog({ start, closable, onClose }: { start: boolean; closable
       footer={<>
         <button type="button" className="pp-btn pp-bordered" onClick={() => { setError(null); pickAndImport(setError); }}>{t('shell.dlg.import')}</button>
         <button type="button" className="pp-btn pp-bordered" title={t('shell.dlg.demoHint')} onClick={() => void loadDemo()}>{t('shell.dlg.demo')}</button>
+        <button type="button" className="pp-btn pp-bordered" title={t('shell.dlg.exampleHint')} onClick={() => void loadExample()}>{t('shell.dlg.example')}</button>
       </>}>
       {start && (
         <section aria-label={t('shell.dlg.sectionNew')}>

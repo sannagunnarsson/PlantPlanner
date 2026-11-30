@@ -1,6 +1,6 @@
 /** Wall centreline geometry and hosted openings. */
 import type { OpeningElement, WallElement } from '../domain/schema';
-import { EPS, add, dist, normalize, perp, scale, sub, type Vec2 } from './vec';
+import { EPS, add, angleDeg, dist, dot, normalize, perp, scale, sub, type Vec2 } from './vec';
 
 type WallGeom = Pick<WallElement, 'start' | 'end' | 'thicknessMm'>;
 
@@ -26,6 +26,44 @@ function bandPolygon(a: Vec2, b: Vec2, n: Vec2, thickness: number): Vec2[] {
 export function wallOutline(wall: WallGeom): Vec2[] {
   if (wallLength(wall) <= EPS) return [];
   return bandPolygon(wall.start, wall.end, wallNormal(wall), wall.thicknessMm);
+}
+
+/**
+ * Corners of the drawn wall faces. Where walls share an end the faces are mitred: one corner per
+ * pair of neighbouring walls, so a closed room gives its true inner and outer corners. Free ends
+ * give the two square end corners; collinear neighbours and extreme spikes give none.
+ */
+export function wallFaceCorners(walls: ReadonlyArray<WallGeom & { id: string }>): Array<{ point: Vec2; wallIds: string[] }> {
+  interface End { id: string; p: Vec2; dir: Vec2; half: number }
+  const joints = new Map<string, End[]>();
+  for (const w of walls) {
+    if (wallLength(w) <= EPS) continue;
+    const d = wallDirection(w);
+    for (const [p, dir] of [[w.start, d], [w.end, scale(d, -1)]] as const) {
+      const key = `${Math.round(p.x * 100)}:${Math.round(p.y * 100)}`;
+      joints.set(key, [...(joints.get(key) ?? []), { id: w.id, p, dir, half: w.thicknessMm / 2 }]);
+    }
+  }
+  const out: Array<{ point: Vec2; wallIds: string[] }> = [];
+  for (const ends of joints.values()) {
+    if (ends.length === 1) {
+      const e = ends[0]!;
+      for (const side of [1, -1]) out.push({ point: add(e.p, scale(perp(e.dir), side * e.half)), wallIds: [e.id] });
+      continue;
+    }
+    ends.sort((a, b) => angleDeg(a.dir) - angleDeg(b.dir));
+    ends.forEach((a, i) => {
+      // Left face of `a` meets the right face of the next wall counter-clockwise.
+      const b = ends[(i + 1) % ends.length]!;
+      const cross = a.dir.x * b.dir.y - a.dir.y * b.dir.x;
+      if (Math.abs(cross) < 1e-6) return;
+      const cos = dot(a.dir, b.dir);
+      const along = (b.half + a.half * cos) / cross;
+      const off = add(scale(a.dir, along), scale(perp(a.dir), a.half));
+      if (Math.hypot(off.x, off.y) <= 4 * Math.max(a.half, b.half)) out.push({ point: add(a.p, off), wallIds: [a.id, b.id] });
+    });
+  }
+  return out;
 }
 
 export interface OpeningWorld {

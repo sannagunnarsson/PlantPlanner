@@ -1,0 +1,680 @@
+{
+  "schemaVersion": 1,
+  "id": "prj_4b50bd65",
+  "name": "Exempel – enkelt pannrum (fiktiva data)",
+  "description": "",
+  "isDemo": false,
+  "createdAt": "2026-11-30T22:48:48.666Z",
+  "updatedAt": "2026-11-30T22:48:57.413Z",
+  "levels": [
+    {
+      "id": "level-0",
+      "name": "Plan 0",
+      "elevationMm": 0
+    }
+  ],
+  "layers": [
+    {
+      "id": "layer-building",
+      "name": "Building",
+      "color": "#2b3540",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "layer-equipment",
+      "name": "Equipment",
+      "color": "#2f5d8a",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "layer-fuel",
+      "name": "Fuel feed",
+      "color": "#8a5a2b",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "layer-water",
+      "name": "Water",
+      "color": "#c8352e",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "layer-ventilation",
+      "name": "Ventilation",
+      "color": "#2e8a57",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "layer-flue",
+      "name": "Flue gas",
+      "color": "#6b6f76",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "layer-electrical",
+      "name": "Electrical",
+      "color": "#c27c0e",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "layer-annotation",
+      "name": "Annotation",
+      "color": "#55606b",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "layer-reference",
+      "name": "Reference",
+      "color": "#9aa3ad",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "alternatives": [],
+  "activeAlternativeId": null,
+  "elements": {
+    "room_844eec68": {
+      "id": "room_844eec68",
+      "name": "Flislager",
+      "levelId": "level-0",
+      "layerId": "layer-building",
+      "phase": "existing",
+      "alternativeIds": [],
+      "locked": false,
+      "hidden": false,
+      "notes": "",
+      "type": "room",
+      "roomKind": "storage",
+      "outline": [
+        {
+          "x": 6200,
+          "y": 0
+        },
+        {
+          "x": 10200,
+          "y": 0
+        },
+        {
+          "x": 10200,
+          "y": 4000
+        },
+        {
+          "x": 6200,
+          "y": 4000
+        }
+      ],
+      "floorElevationMm": 0,
+      "ceilingHeightMm": 3000,
+      "storage": {
+        "usableFillingHeightMm": 2500,
+        "fillFactor": 0.8,
+        "deadVolumeM3": 0,
+        "fuel": {
+          "moisturePercentWetBasis": 35,
+          "lhvDryKwhPerKg": 5.3,
+          "bulkDensityKgPerM3": 250
+        },
+        "features": {
+          "pushFloor": false,
+          "screws": false,
+          "agitator": false,
+          "other": ""
+        },
+        "outputs": [
+          {
+            "id": "out_9897dbbf",
+            "name": "Utmatning 1",
+            "position": {
+              "x": 6300,
+              "y": 2000,
+              "z": 900
+            },
+            "direction": {
+              "x": -1,
+              "y": 0,
+              "z": 0
+            }
+          }
+        ],
+        "refillOpenings": [],
+        "averageFuelPowerKw": 100,
+        "peakFuelPowerKw": 170
+      }
+    },
+    "room_30cccfa7": {
+      "id": "room_30cccfa7",
+      "name": "Pannrum",
+      "levelId": "level-0",
+      "layerId": "layer-building",
+      "phase": "existing",
+      "alternativeIds": [],
+      "locked": false,
+      "hidden": false,
+      "notes": "",
+      "type": "room",
+      "roomKind": "room",
+      "outline": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 6000,
+          "y": 0
+        },
+        {
+          "x": 6000,
+          "y": 4000
+        },
+        {
+          "x": 0,
+          "y": 4000
+        }
+      ],
+      "floorElevationMm": 0,
+      "ceilingHeightMm": 3000
+    },
+    "wall_7977cfec": {
+      "id": "wall_7977cfec",
+      "name": "Vägg 1",
+      "levelId": "level-0",
+      "layerId": "layer-building",
+      "phase": "existing",
+      "alternativeIds": [],
+      "locked": false,
+      "hidden": false,
+      "notes": "",
+      "type": "wall",
+      "start": {
+        "x": -100,
+        "y": -100
+      },
+      "end": {
+        "x": 6100,
+        "y": -100
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000,
+      "baseElevationMm": 0,
+      "material": ""
+    },
+    "wall_79d73a49": {
+      "id": "wall_79d73a49",
+      "name": "Vägg 3",
+      "levelId": "level-0",
+      "layerId": "layer-building",
+      "phase": "existing",
+      "alternativeIds": [],
+      "locked": false,
+      "hidden": false,
+      "notes": "",
+      "type": "wall",
+      "start": {
+        "x": 6100,
+        "y": 4100
+      },
+      "end": {
+        "x": -100,
+        "y": 4100
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000,
+      "baseElevationMm": 0,
+      "material": ""
+    },
+    "wall_09f157af": {
+      "id": "wall_09f157af",
+      "name": "Vägg 4",
+      "levelId": "level-0",
+      "layerId": "layer-building",
+      "phase": "existing",
+      "alternativeIds": [],
+      "locked": false,
+      "hidden": false,
+      "notes": "",
+      "type": "wall",
+      "start": {
+        "x": -100,
+        "y": 4100
+      },
+      "end": {
+        "x": -100,
+        "y": -100
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000,
+      "baseElevationMm": 0,
+      "material": ""
+    },
+    "wall_9e76ef6d": {
+      "id": "wall_9e76ef6d",
+      "name": "Vägg 5",
+      "levelId": "level-0",
+      "layerId": "layer-building",
+      "phase": "existing",
+      "alternativeIds": [],
+      "locked": false,
+      "hidden": false,
+      "notes": "",
+      "type": "wall",
+      "start": {
+        "x": 6100,
+        "y": -100
+      },
+      "end": {
+        "x": 10300,
+        "y": -100
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000,
+      "baseElevationMm": 0,
+      "material": ""
+    },
+    "wall_d872ec40": {
+      "id": "wall_d872ec40",
+      "name": "Vägg 6",
+      "levelId": "level-0",
+      "layerId": "layer-building",
+      "phase": "existing",
+      "alternativeIds": [],
+      "locked": false,
+      "hidden": false,
+      "notes": "",
+      "type": "wall",
+      "start": {
+        "x": 10300,
+        "y": -100
+      },
+      "end": {
+        "x": 10300,
+        "y": 4100
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000,
+      "baseElevationMm": 0,
+      "material": ""
+    },
+    "wall_dd4be608": {
+      "id": "wall_dd4be608",
+      "name": "Vägg 7",
+      "levelId": "level-0",
+      "layerId": "layer-building",
+      "phase": "existing",
+      "alternativeIds": [],
+      "locked": false,
+      "hidden": false,
+      "notes": "",
+      "type": "wall",
+      "start": {
+        "x": 10300,
+        "y": 4100
+      },
+      "end": {
+        "x": 6100,
+        "y": 4100
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000,
+      "baseElevationMm": 0,
+      "material": ""
+    },
+    "comp_f0879680": {
+      "id": "comp_f0879680",
+      "name": "Panna 1",
+      "levelId": "level-0",
+      "layerId": "layer-equipment",
+      "phase": "proposed",
+      "alternativeIds": [],
+      "locked": false,
+      "hidden": false,
+      "notes": "",
+      "type": "component",
+      "definitionId": "demo-def-boiler-a",
+      "position": {
+        "x": 2500,
+        "y": 2000
+      },
+      "baseElevationMm": 0,
+      "rotationDeg": 180,
+      "mirrored": false,
+      "sizeOverride": {
+        "widthMm": 2000,
+        "depthMm": 1200,
+        "heightMm": 1800
+      },
+      "parameterOverrides": {}
+    },
+    "route_6eb2c977": {
+      "id": "route_6eb2c977",
+      "name": "Bränsle 1",
+      "levelId": "level-0",
+      "layerId": "layer-fuel",
+      "phase": "proposed",
+      "alternativeIds": [],
+      "locked": false,
+      "hidden": false,
+      "notes": "",
+      "type": "route",
+      "network": "fuel",
+      "points": [
+        {
+          "x": 6300,
+          "y": 2000,
+          "z": 900
+        },
+        {
+          "x": 4800,
+          "y": 2000,
+          "z": 900
+        },
+        {
+          "x": 3500,
+          "y": 2000,
+          "z": 771.4285714285714
+        }
+      ],
+      "diameterMm": 300,
+      "fromPort": {
+        "elementId": "room_844eec68",
+        "portId": "out_9897dbbf"
+      },
+      "toPort": {
+        "elementId": "comp_f0879680",
+        "portId": "fuel-in"
+      }
+    },
+    "route_7b8a1486": {
+      "id": "route_7b8a1486",
+      "name": "Framledning 2",
+      "levelId": "level-0",
+      "layerId": "layer-water",
+      "phase": "proposed",
+      "alternativeIds": [],
+      "locked": false,
+      "hidden": false,
+      "notes": "",
+      "type": "route",
+      "network": "water-supply",
+      "points": [
+        {
+          "x": 3000,
+          "y": 2000,
+          "z": 1800
+        },
+        {
+          "x": 3000,
+          "y": 3600,
+          "z": 1800
+        }
+      ],
+      "diameterMm": 80,
+      "fromPort": {
+        "elementId": "comp_f0879680",
+        "portId": "water-supply-out"
+      }
+    },
+    "obst_cd09a4b9": {
+      "id": "obst_cd09a4b9",
+      "name": "Hinder 1",
+      "levelId": "level-0",
+      "layerId": "layer-building",
+      "phase": "existing",
+      "alternativeIds": [],
+      "locked": false,
+      "hidden": false,
+      "notes": "",
+      "type": "obstacle",
+      "obstacleKind": "obstacle",
+      "position": {
+        "x": 4900,
+        "y": 3500
+      },
+      "rotationDeg": 0,
+      "widthMm": 800,
+      "depthMm": 600,
+      "heightMm": 1000,
+      "baseElevationMm": 0
+    },
+    "wall_5a20af56": {
+      "id": "wall_5a20af56",
+      "name": "Vägg 2",
+      "levelId": "level-0",
+      "layerId": "layer-building",
+      "phase": "existing",
+      "alternativeIds": [],
+      "locked": false,
+      "hidden": false,
+      "notes": "",
+      "type": "wall",
+      "start": {
+        "x": 6100,
+        "y": -100
+      },
+      "end": {
+        "x": 6100,
+        "y": 4100
+      },
+      "thicknessMm": 200,
+      "heightMm": 3000,
+      "baseElevationMm": 0,
+      "material": ""
+    },
+    "open_83b7a720": {
+      "id": "open_83b7a720",
+      "name": "Dörr 1",
+      "levelId": "level-0",
+      "layerId": "layer-building",
+      "phase": "existing",
+      "alternativeIds": [],
+      "locked": false,
+      "hidden": false,
+      "notes": "",
+      "type": "opening",
+      "hostWallId": "wall_5a20af56",
+      "openingKind": "door",
+      "offsetAlongMm": 2100,
+      "widthMm": 900,
+      "heightMm": 2100,
+      "sillHeightMm": 0,
+      "swing": "right-in"
+    }
+  },
+  "componentDefinitions": {
+    "demo-def-boiler-a": {
+      "id": "demo-def-boiler-a",
+      "category": "boiler",
+      "name": "Demo Panna A 150 kW",
+      "manufacturer": "Demo (fiktiv)",
+      "model": "DEMO-A150",
+      "widthMm": 1800,
+      "depthMm": 1200,
+      "heightMm": 2100,
+      "weightKg": 3200,
+      "shape": "box",
+      "ports": [
+        {
+          "id": "fuel-in",
+          "name": "Bränsleinmatning (flis)",
+          "network": "fuel",
+          "local": {
+            "x": -900,
+            "y": 0,
+            "z": 900
+          },
+          "direction": {
+            "x": -1,
+            "y": 0,
+            "z": 0
+          },
+          "flow": "in",
+          "diameterMm": 300,
+          "compatibleWith": [],
+          "parameters": {}
+        },
+        {
+          "id": "water-supply-out",
+          "name": "Framledning vatten",
+          "network": "water-supply",
+          "local": {
+            "x": -450,
+            "y": 0,
+            "z": 2100
+          },
+          "direction": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "flow": "out",
+          "diameterMm": 80,
+          "compatibleWith": [],
+          "parameters": {}
+        },
+        {
+          "id": "water-return-in",
+          "name": "Retur vatten",
+          "network": "water-return",
+          "local": {
+            "x": 450,
+            "y": 0,
+            "z": 2100
+          },
+          "direction": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "flow": "in",
+          "diameterMm": 80,
+          "compatibleWith": [],
+          "parameters": {}
+        },
+        {
+          "id": "flue-gas-out",
+          "name": "Rökgasutlopp (bak, upptill)",
+          "network": "flue-gas",
+          "local": {
+            "x": 0,
+            "y": 600,
+            "z": 1900
+          },
+          "direction": {
+            "x": 0,
+            "y": 1,
+            "z": 0
+          },
+          "flow": "out",
+          "diameterMm": 300,
+          "compatibleWith": [],
+          "parameters": {}
+        },
+        {
+          "id": "electrical-in",
+          "name": "Elmatning",
+          "network": "electrical",
+          "local": {
+            "x": 900,
+            "y": 0,
+            "z": 1500
+          },
+          "direction": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "flow": "in",
+          "compatibleWith": [],
+          "parameters": {}
+        }
+      ],
+      "zones": [
+        {
+          "id": "maintenance-front",
+          "name": "Serviceyta framför pannan",
+          "kind": "maintenance",
+          "center": {
+            "x": 0,
+            "y": -1000
+          },
+          "widthMm": 1800,
+          "depthMm": 800,
+          "minZMm": 0,
+          "maxZMm": 2100
+        },
+        {
+          "id": "hatch-front",
+          "name": "Luckas svängområde",
+          "kind": "hatch",
+          "center": {
+            "x": -450,
+            "y": -1000
+          },
+          "widthMm": 900,
+          "depthMm": 800,
+          "minZMm": 0,
+          "maxZMm": 2100
+        },
+        {
+          "id": "side-clearance",
+          "name": "Sidoutrymme (höger)",
+          "kind": "access",
+          "center": {
+            "x": 1400,
+            "y": 0
+          },
+          "widthMm": 1000,
+          "depthMm": 1200,
+          "minZMm": 0,
+          "maxZMm": 2100
+        }
+      ],
+      "parameters": {
+        "nominalPowerKw": {
+          "value": 150,
+          "unit": "kW",
+          "source": "demo"
+        },
+        "minPowerKw": {
+          "value": 45,
+          "unit": "kW",
+          "source": "demo"
+        },
+        "efficiencyPct": {
+          "value": 92,
+          "unit": "%",
+          "source": "demo"
+        },
+        "fuelMoistureMaxPct": {
+          "value": 45,
+          "unit": "%",
+          "source": "demo"
+        },
+        "fuelType": {
+          "value": "flis",
+          "unit": "",
+          "source": "demo"
+        },
+        "maxFuelFlowKgPerH": {
+          "value": null,
+          "unit": "kg/h",
+          "source": "unknown"
+        }
+      },
+      "purchaseCostSek": 780000,
+      "installationCostSek": 220000,
+      "documentation": [],
+      "notes": "Fiktiv demodefinition. Fiktiva demovärden, ingen koppling till verklig produkt. Fiktiva demovärden för kostnad.",
+      "isDemo": true
+    }
+  },
+  "assets": {},
+  "analysis": {}
+}

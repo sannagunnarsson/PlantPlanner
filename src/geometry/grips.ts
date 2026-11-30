@@ -159,14 +159,14 @@ export function pickGrip(grips: readonly Grip[], p: Vec2, tolMm: number): Grip |
 /**
  * Resize a rotated rectangle by dragging the handle (sx, sy) to `target` (world). The opposite
  * side/corner stays fixed in the rectangle's local frame. `keepAspect` scales both dimensions
- * uniformly. Sizes never drop below `minMm` (the handle cannot flip past the fixed side).
+ * uniformly. Dragged dimensions are rounded to `stepMm` (whole mm when omitted or with keepAspect). Sizes never drop below `minMm` (the handle cannot flip past the fixed side).
  */
 export function resizeRectByGrip(
   r: RectLike,
   sx: number,
   sy: number,
   target: Vec2,
-  opts: { keepAspect?: boolean; minMm?: number } = {},
+  opts: { keepAspect?: boolean; minMm?: number; stepMm?: number } = {},
 ): { position: Vec2; widthMm: number; depthMm: number } {
   const min = opts.minMm ?? MIN_GRIP_SIZE_MM;
   const t = rectWorldToLocal(r, target);
@@ -174,12 +174,16 @@ export function resizeRectByGrip(
   const fixedY = -sy * r.depthMm / 2;
   let w = sx !== 0 ? Math.max(min, sx * (t.x - fixedX)) : r.widthMm;
   let d = sy !== 0 ? Math.max(min, sy * (t.y - fixedY)) : r.depthMm;
+  const step = opts.keepAspect ? 1 : Math.max(1, opts.stepMm ?? 1);
+  const toStep = (v: number) => Math.max(min, Math.round(v / step) * step);
+  if (sx !== 0) w = toStep(w);
+  if (sy !== 0) d = toStep(d);
   if (opts.keepAspect) {
     const kx = sx !== 0 ? w / r.widthMm : 0;
     const ky = sy !== 0 ? d / r.depthMm : 0;
     const k = Math.max(kx, ky, min / r.widthMm, min / r.depthMm);
-    w = r.widthMm * k;
-    d = r.depthMm * k;
+    w = toStep(r.widthMm * k);
+    d = toStep(r.depthMm * k);
   }
   const cx = sx !== 0 ? fixedX + sx * w / 2 : 0;
   const cy = sy !== 0 ? fixedY + sy * d / 2 : 0;
@@ -296,16 +300,30 @@ export function slideOpeningTo(o: Pick<OpeningElement, 'hostWallId' | 'widthMm' 
   return fit.ok ? { ok: true, offsetAlongMm: off, widthMm: o.widthMm } : { ok: false, reason: fit.reason, offsetAlongMm: off, widthMm: o.widthMm };
 }
 
-/** Drag one jamb (0 = start side, 1 = end side) to the projection of `target`; the other jamb stays. */
-export function resizeOpeningByJamb(o: Pick<OpeningElement, 'hostWallId' | 'offsetAlongMm' | 'widthMm' | 'heightMm' | 'sillHeightMm'>, wall: WallElement, jamb: 0 | 1, target: Vec2, minMm = MIN_GRIP_SIZE_MM): OpeningEdit {
+/** Wall kept on each side of an opening resized by its jambs, and its minimum width (mm). */
+export const JAMB_MARGIN_MM = 100;
+export const JAMB_MIN_WIDTH_MM = 100;
+
+/**
+ * Drag one jamb (0 = start side, 1 = end side) to the projection of `target`; the other jamb stays.
+ * The dragged jamb keeps JAMB_MARGIN_MM to the wall end and the width stays within
+ * [minMm, wall length - 2 * JAMB_MARGIN_MM]. No change when the two limits leave no room.
+ */
+export function resizeOpeningByJamb(o: Pick<OpeningElement, 'hostWallId' | 'offsetAlongMm' | 'widthMm' | 'heightMm' | 'sillHeightMm'>, wall: WallElement, jamb: 0 | 1, target: Vec2, minMm = JAMB_MIN_WIDTH_MM): OpeningEdit {
   const L = wallLength(wall);
   const t = dot(sub(target, wall.start), wallDirection(wall));
   const a = o.offsetAlongMm - o.widthMm / 2;
   const b = o.offsetAlongMm + o.widthMm / 2;
   let lo = a;
   let hi = b;
-  if (jamb === 0) lo = Math.max(0, Math.min(t, b - minMm));
-  else hi = Math.min(L, Math.max(t, a + minMm));
+  const maxW = L - 2 * JAMB_MARGIN_MM;
+  if (jamb === 0) {
+    const min = Math.max(JAMB_MARGIN_MM, b - maxW);
+    if (min <= b - minMm) lo = Math.max(min, Math.min(t, b - minMm));
+  } else {
+    const max = Math.min(L - JAMB_MARGIN_MM, a + maxW);
+    if (max >= a + minMm) hi = Math.min(max, Math.max(t, a + minMm));
+  }
   const widthMm = roundMm(hi - lo);
   const offsetAlongMm = roundMm((lo + hi) / 2);
   const fit = validateOpeningOnWall({ ...o, offsetAlongMm, widthMm }, wall);
@@ -374,4 +392,9 @@ export function nearestSegment(points: readonly Vec2[], p: Vec2, tolMm: number):
     if (d <= tolMm && (!best || d < best.d)) best = { index: i, point: c.point, t: c.t, d };
   }
   return best ? { index: best.index, point: best.point, t: best.t } : null;
+}
+
+/** True when every wall in the plan keeps a usable length (an edit may otherwise collapse a connected wall). */
+export function isWallPlanValid(plan: { walls: ReadonlyArray<{ start: Vec2; end: Vec2 }> }): boolean {
+  return plan.walls.every((w) => dist(w.start, w.end) >= 1);
 }

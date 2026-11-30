@@ -7,7 +7,7 @@
 import type { Command } from '@/store/projectStore';
 import type { Element, Id, OpeningElement, Project, RouteElement, Vec2, Vec3, WallElement } from '@/domain/schema';
 import {
-  ROTATE_STEP_DEG, angleDeg, dist, effectiveComponentSize, edgeDragDistance, moveRoomEdgeOutline, moveRoomVertexOutline, outlineProblem, planWallEdit,
+  ROTATE_STEP_DEG, angleDeg, dist, effectiveComponentSize, edgeDragDistance, isWallPlanValid, moveRoomEdgeOutline, moveRoomVertexOutline, outlineProblem, planWallEdit,
   resizeOpeningByJamb, resizeRectByGrip, rotationFromGrip, slideOpeningTo, sub, type Grip, type SnapResult,
 } from '@/geometry';
 import { isEditable } from '@/commands/elements';
@@ -33,6 +33,8 @@ export interface GripEditInput {
   shift: boolean;
   alt: boolean;
   lang: Lang;
+  /** Grid step for resized dimensions (snap + grid on); whole mm when absent. */
+  sizeStepMm?: number;
 }
 
 export interface GripEdit {
@@ -85,7 +87,11 @@ export function computeGripEdit(i: GripEditInput): GripEdit {
       else if (el.type === 'component' && project.componentDefinitions[el.definitionId]) {
         rect = { position: el.position, rotationDeg: el.rotationDeg, ...effectiveComponentSize(el, project.componentDefinitions[el.definitionId]!) };
       } else return none('');
-      const r = resizeRectByGrip(rect, grip.sx ?? 0, grip.sy ?? 0, target, { keepAspect: i.shift });
+      const r = resizeRectByGrip(rect, grip.sx ?? 0, grip.sy ?? 0, target, {
+        keepAspect: i.shift,
+        // Object snaps (a wall face, another corner) keep their exact distance; otherwise the size follows the grid.
+        stepMm: i.snap && i.snap.kind !== 'grid' ? 1 : i.sizeStepMm,
+      });
       const preview: Element = el.type === 'obstacle'
         ? { ...el, ...r }
         : { ...(el as Extract<Element, { type: 'component' }>), position: r.position, sizeOverride: { widthMm: r.widthMm, depthMm: r.depthMm, heightMm: effectiveComponentSize(el as Extract<Element, { type: 'component' }>, project.componentDefinitions[(el as Extract<Element, { type: 'component' }>).definitionId]!).heightMm } };
@@ -119,6 +125,7 @@ export function computeGripEdit(i: GripEditInput): GripEdit {
       const label = t('canvas.grip.wall', { l: f0(lang, L), a: formatNumber(lang, a, 1) });
       if (L < 1) return none(label, t('canvas.grip.zeroLength'));
       const plan = planWallEdit(project.elements, [{ wallId: el.id, end, to: target }], (e) => isEditable(project, e));
+      if (!isWallPlanValid(plan)) return none(label, t('canvas.grip.zeroLength'));
       const pv = wallPreview(project, plan);
       return { overrides: pv.overrides, label, error: null, warning: pv.warning, command: setWallEndpoint(el.id, end, target) };
     }
@@ -129,6 +136,7 @@ export function computeGripEdit(i: GripEditInput): GripEdit {
         { wallId: el.id, end: 0, to: { x: el.start.x + delta.x, y: el.start.y + delta.y } },
         { wallId: el.id, end: 1, to: { x: el.end.x + delta.x, y: el.end.y + delta.y } },
       ], (e) => isEditable(project, e));
+      if (!isWallPlanValid(plan)) return none('', t('canvas.grip.zeroLength'));
       const pv = wallPreview(project, plan);
       return {
         overrides: pv.overrides,

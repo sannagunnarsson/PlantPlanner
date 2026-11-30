@@ -98,6 +98,8 @@ export function createRoomTool(): InteractiveTool {
   return {
     id: 'room',
     prompt: () => t(points.length === 0 ? 'canvas.room.first' : rectMode && points.length === 1 ? 'canvas.room.rectSecond' : 'canvas.room.next', opts()),
+    preferFaceCorners: () => wallsOnInnerFace,
+    freePoint: () => rectMode && points.length === 1,
     ownLabel: () => rectMode && points.length === 1,
     anchor: () => points[points.length - 1] ?? null,
     onDeactivate: () => reset(),

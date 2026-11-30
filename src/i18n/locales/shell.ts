@@ -40,6 +40,7 @@ const rows: [string, string, string][] = [
   ['shell.tree.zoomTo', 'Zooma till', 'Zoom to'],
   ['shell.err.number', 'Ogiltigt tal – värdet ändrades inte', 'Not a valid number – value unchanged'],
   ['shell.err.min', 'Minst {min} – värdet ändrades inte', 'Minimum {min} – value unchanged'],
+  ['shell.err.wallTooShort', 'Väggen skulle bli för kort (minst 1 mm) – värdet ändrades inte', 'The wall would become too short (minimum 1 mm) – value unchanged'],
   ['shell.err.max', 'Högst {max} – värdet ändrades inte', 'Maximum {max} – value unchanged'],
 
   ['shell.log.deleted', '{n} objekt borttagna', '{n} object(s) deleted'],
@@ -76,6 +77,7 @@ const rows: [string, string, string][] = [
   ['shell.file.importReference', 'Importera underlag (bild/PDF)…', 'Import reference (image/PDF)…'],
   ['shell.lib.builtin', 'inbyggd', 'built-in'],
   ['shell.lib.builtinHint', 'Fiktiv demotyp. Kopieras till projektet när den placeras.', 'Fictional demo type. Copied into the project when placed.'],
+  ['shell.file.example', 'Öppna exempel: enkelt pannrum (fiktivt)', 'Open example: simple boiler room (fictional)'],
   ['shell.file.demo', 'Ladda demoprojekt', 'Load demo project'],
 
   ['shell.edit.undo', 'Ångra', 'Undo'],
@@ -363,6 +365,8 @@ const rows: [string, string, string][] = [
   ['shell.dlg.deleteBtn', 'Ta bort', 'Delete'],
   ['shell.dlg.confirmDelete', 'Ta bort "{name}" och alla dess versioner? Det går inte att ångra.', 'Delete "{name}" and all its versions? This cannot be undone.'],
   ['shell.dlg.import', 'Importera JSON…', 'Import JSON…'],
+  ['shell.dlg.example', 'Öppna exempel', 'Open example'],
+  ['shell.dlg.exampleHint', 'Enkelt fiktivt pannrum som nytt projekt – skriver inte över något', 'A simple fictional boiler room as a new project – overwrites nothing'],
   ['shell.dlg.demo', 'Ladda demoprojekt', 'Load demo project'],
   ['shell.dlg.demoHint', 'Fiktivt demoprojekt med exempeldata.', 'Fictional demo project with sample data.'],
   ['shell.dlg.demoTag', 'demo', 'demo'],

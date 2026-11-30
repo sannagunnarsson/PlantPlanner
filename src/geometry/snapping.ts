@@ -2,21 +2,29 @@
  * Object snapping.
  *
  * Priority (first tier with a hit within tolerance wins; nearest hit inside a tier):
- *   endpoint/port > intersection > midpoint > center > perpendicular > nearest > grid
+ *   endpoint/port > face-corner > intersection > midpoint > center > perpendicular > nearest > grid
  * If no object snap hits and `from` is set with ortho or angleStepDeg > 0, the cursor is
  * constrained to the snapped direction (kind 'ortho' / 'angle'); with grid enabled the
  * constrained length is then rounded to gridSizeMm (kind 'grid').
+ * Face corners (corners of the drawn wall body, mitred where walls share an end) sit half a wall
+ * thickness from the centreline endpoint, so they rank BELOW endpoints: walls are drawn on the
+ * centreline. With `preferFaceCorners` (room tool, inner-face mode) they rank first instead,
+ * because the room outline belongs on the wall faces.
+ * `drawing` (draw tools): under ortho the point always stays on the ortho ray; only object snaps
+ * on that ray and crossings of it are used (ports are exempt: attaching is explicit). A grid
+ * finer than the tolerance does not pull; lengths are rounded to whole mm instead.
  * Grid snap without a constraint rounds x and y independently and is not tolerance-limited.
  */
-import type { ComponentDefinition, Element, Id } from '../domain/schema';
-import { EPS, add, angleDeg, dist, dot, fromAngleDeg, midpoint, sub, type Vec2 } from './vec';
+import type { ComponentDefinition, Element, Id, WallElement } from '../domain/schema';
+import { EPS, add, angleDeg, dist, dot, fromAngleDeg, midpoint, scale, sub, type Vec2 } from './vec';
 import { centroid, polygonEdges, rectanglePolygon } from './polygon';
 import { closestPointOnSegment, perpendicularFoot, segmentIntersection } from './segment';
 import { componentFootprint, portWorld } from './transform';
-import { openingWorld, wallOutline } from './walls';
+import { openingWorld, wallFaceCorners, wallOutline } from './walls';
 
 export type SnapKind =
   | 'endpoint'
+  | 'face-corner'
   | 'port'
   | 'intersection'
   | 'midpoint'
@@ -40,6 +48,8 @@ export interface SnapSegment {
 
 export interface SnapCandidates {
   endpoints: SnapPoint[];
+  /** Wall body corners (inner/outer face), kept apart from centreline endpoints. */
+  faceCorners: SnapPoint[];
   midpoints: SnapPoint[];
   centers: SnapPoint[];
   ports: SnapPoint[];
@@ -60,6 +70,10 @@ export interface SnapSettings {
   angleStepDeg: number;
   /** Last drawn point (for perpendicular, ortho and angle snap). */
   from?: Vec2;
+  /** Rank wall face corners above centreline endpoints. */
+  preferFaceCorners?: boolean;
+  /** Draw-tool rules (ortho beats object snaps, fine grids do not pull). */
+  drawing?: boolean;
 }
 
 export interface SnapResult {
@@ -77,6 +91,7 @@ export interface BuildSnapOptions {
 
 export const emptySnapCandidates = (): SnapCandidates => ({
   endpoints: [],
+  faceCorners: [],
   midpoints: [],
   centers: [],
   ports: [],
@@ -118,7 +133,7 @@ export function buildSnapCandidates(
       case 'wall': {
         addPolyline(e.id, [e.start, e.end]);
         const outline = wallOutline(e);
-        if (outline.length) addRing(e.id, outline, false);
+        for (const [a, b] of polygonEdges(outline)) c.segments.push({ a, b, sourceId: e.id });
         break;
       }
       case 'room':
@@ -163,6 +178,8 @@ export function buildSnapCandidates(
         break;
     }
   }
+  const walls = list.filter((e): e is WallElement => e.type === 'wall' && !exclude.has(e.id) && (!e.hidden || !!options.includeHidden));
+  c.faceCorners.push(...wallFaceCorners(walls).map((f) => ({ point: f.point, sourceIds: f.wallIds })));
   return c;
 }
 
@@ -193,13 +210,55 @@ function nearestOf(cursor: Vec2, pts: readonly SnapPoint[], tol: number): { p: S
 
 const roundTo = (v: number, step: number): number => Math.round(v / step) * step;
 
+/** Draw-tool ortho: the object snap on (or crossing) the ortho ray through the constrained cursor, if any. */
+function snapOnRay(cursor: Vec2, from: Vec2, c: SnapCandidates, s: SnapSettings, tol: number): SnapResult | null {
+  const p = applyOrthoAndAngle(from, cursor, true, 0);
+  const l = dist(from, p);
+  if (l <= EPS) return null;
+  const dir = scale(sub(p, from), 1 / l);
+  const onRay = (pts: SnapPoint[]) => pts.filter(({ point }) => {
+    const v = sub(point, from);
+    return dot(v, dir) > EPS && Math.abs(v.x * dir.y - v.y * dir.x) <= 0.5;
+  });
+  const hit = findSnap(p, {
+    endpoints: onRay(c.endpoints), faceCorners: onRay(c.faceCorners), midpoints: onRay(c.midpoints), centers: onRay(c.centers), ports: [], segments: [],
+  }, { ...s, grid: false, from: undefined, drawing: false }, tol);
+  if (hit) return hit;
+  if (!s.intersection) return null;
+  const far = add(from, scale(dir, l + tol));
+  let best: SnapResult | null = null;
+  let bestD = Infinity;
+  for (const seg of c.segments) {
+    const r = segmentIntersection(from, far, seg.a, seg.b);
+    if (r.kind !== 'point' || dist(r.point, from) <= EPS) continue;
+    const d = dist(p, r.point);
+    if (d <= tol && d < bestD) {
+      bestD = d;
+      best = { point: r.point, kind: 'intersection', sourceIds: [seg.sourceId] };
+    }
+  }
+  return best;
+}
+
 export function findSnap(
   cursor: Vec2,
   candidates: SnapCandidates,
   settings: SnapSettings,
   toleranceMm: number,
 ): SnapResult | null {
-  const tol = toleranceMm;
+  const tol = toleranceMm + EPS;
+
+  if (settings.drawing && settings.ortho && settings.from) {
+    const port = settings.port ? nearestOf(cursor, candidates.ports, tol) : null;
+    if (port) return { point: port.p.point, kind: 'port', sourceIds: port.p.sourceIds };
+    const hit = snapOnRay(cursor, settings.from, candidates, settings, tol);
+    return hit ?? constrainedOrGrid(cursor, settings, tol);
+  }
+
+  // Face corners share the endpoint toggle; see the ranking rule at the top of this file.
+  const face = settings.endpoint ? nearestOf(cursor, candidates.faceCorners, tol) : null;
+  const faceHit: SnapResult | null = face && { point: face.p.point, kind: 'face-corner', sourceIds: face.p.sourceIds };
+  if (faceHit && settings.preferFaceCorners) return faceHit;
 
   // 1. endpoint / port (same tier, nearest wins; port wins exact ties).
   {
@@ -208,6 +267,7 @@ export function findSnap(
     if (pt && (!ep || pt.d <= ep.d)) return { point: pt.p.point, kind: 'port', sourceIds: pt.p.sourceIds };
     if (ep) return { point: ep.p.point, kind: 'endpoint', sourceIds: ep.p.sourceIds };
   }
+  if (faceHit) return faceHit;
 
   const near = candidates.segments.filter((s) => dist(cursor, closestPointOnSegment(cursor, s.a, s.b).point) <= tol);
 
@@ -274,9 +334,14 @@ export function findSnap(
     if (best) return best;
   }
 
-  // 7. ortho / angle constraint, optionally with grid-rounded length; else plain grid.
+  return constrainedOrGrid(cursor, settings, tol);
+}
+
+/** 7. ortho / angle constraint, optionally with grid-rounded length; else plain grid. */
+function constrainedOrGrid(cursor: Vec2, settings: SnapSettings, tol: number): SnapResult | null {
+  const fine = !!settings.drawing && settings.gridSizeMm < tol - EPS;
   const g = settings.gridSizeMm;
-  const gridOn = settings.grid && g > 0;
+  const gridOn = settings.grid && g > 0 && !fine;
   if (settings.from && (settings.ortho || settings.angleStepDeg > 0)) {
     const from = settings.from;
     const p = applyOrthoAndAngle(from, cursor, settings.ortho, settings.angleStepDeg);
@@ -287,6 +352,10 @@ export function findSnap(
         const lr = roundTo(l, g);
         return { point: add(from, { x: dir.x * lr, y: dir.y * lr }), kind: 'grid', sourceIds: [] };
       }
+    }
+    if (fine) {
+      const l = dist(from, p);
+      if (l > EPS) return { point: add(from, scale(sub(p, from), Math.round(l) / l)), kind: settings.ortho ? 'ortho' : 'angle', sourceIds: [] };
     }
     return { point: p, kind: settings.ortho ? 'ortho' : 'angle', sourceIds: [] };
   }

@@ -14,6 +14,7 @@ const rows: Array<[string, string, string]> = [
   ['canvas.missingDef', 'Saknar komponentdefinition', 'Missing component definition'],
   ['canvas.moveDelta', 'Flytta {dx}; {dy} mm', 'Move {dx}; {dy} mm'],
   ['canvas.snap.endpoint', 'Ändpunkt', 'Endpoint'],
+  ['canvas.snap.face-corner', 'Vägghörn', 'Wall face corner'],
   ['canvas.snap.port', 'Anslutning', 'Port'],
   ['canvas.snap.intersection', 'Skärning', 'Intersection'],
   ['canvas.snap.midpoint', 'Mittpunkt', 'Midpoint'],

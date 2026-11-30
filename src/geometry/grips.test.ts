@@ -20,6 +20,13 @@ describe('rectangle grips', () => {
     expect(resizeRectByGrip(r, 1, 0, { x: 800, y: 123 })).toEqual({ position: { x: 150, y: 0 }, widthMm: 1300, depthMm: 500 });
     expect(resizeRectByGrip(r, 0, -1, { x: 0, y: -500 })).toEqual({ position: { x: 0, y: -125 }, widthMm: 1000, depthMm: 750 });
   });
+  it('rounds the dragged dimensions to whole mm, or to the step', () => {
+    expect(resizeRectByGrip(r, 1, 0, { x: 800.4, y: 0 }).widthMm).toBe(1300);
+    expect(resizeRectByGrip(r, 1, 1, { x: 2329, y: 431 }, { stepMm: 100 })).toEqual({ position: { x: 900, y: 100 }, widthMm: 2800, depthMm: 700 });
+    expect(resizeRectByGrip(r, 1, 0, { x: 800, y: 0 }, { stepMm: 100 }).depthMm).toBe(500);
+    const k = resizeRectByGrip(r, 1, 0, { x: 833.3, y: 0 }, { keepAspect: true, stepMm: 100 });
+    expect(k).toMatchObject({ widthMm: 1333, depthMm: 667 });
+  });
   it('corner grip keeps the opposite corner fixed; never below the minimum', () => {
     expect(resizeRectByGrip(r, 1, 1, { x: 1500, y: 750 })).toEqual({ position: { x: 500, y: 250 }, widthMm: 2000, depthMm: 1000 });
     const tiny = resizeRectByGrip(r, 1, 1, { x: -5000, y: -5000 });
@@ -90,8 +97,14 @@ describe('opening grips', () => {
   it('jamb drag keeps the other jamb', () => {
     // door 1000 ± 450 -> jambs at 550 / 1450; drag end jamb to 1750
     expect(resizeOpeningByJamb(door('d', 'a', 1000), w, 1, { x: 1750, y: 0 })).toEqual({ ok: true, offsetAlongMm: 1150, widthMm: 1200 });
-    expect(resizeOpeningByJamb(door('d', 'a', 1000), w, 0, { x: -500, y: 0 })).toEqual({ ok: true, offsetAlongMm: 725, widthMm: 1450 });
-    expect(resizeOpeningByJamb(door('d', 'a', 1000), w, 1, { x: 0, y: 0 }).widthMm).toBe(10);
+    expect(resizeOpeningByJamb(door('d', 'a', 1000), w, 0, { x: -500, y: 0 })).toEqual({ ok: true, offsetAlongMm: 775, widthMm: 1350 }); // 100 mm margin
+    expect(resizeOpeningByJamb(door('d', 'a', 1000), w, 1, { x: 0, y: 0 }).widthMm).toBe(100);
+    for (const j of [0, 1] as const) {
+      const r = resizeOpeningByJamb(door('d', 'a', 450), w, j, { x: 1e6, y: 0 });
+      expect(r.widthMm).toBeLessThanOrEqual(Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y) - 200);
+    }
+    // Wall too short for margins + minimum width: unchanged.
+    expect(resizeOpeningByJamb(door('d', 's', 125, 250), wall('s', 0, 0, 250, 0), 1, { x: 100, y: 0 }).widthMm).toBe(250);
   });
   it('swing cycles', () => {
     expect(nextDoorSwing('left-in')).toBe('right-in');

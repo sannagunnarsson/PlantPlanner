@@ -91,6 +91,7 @@ describe('room outline', () => {
     });
     expect(nextRoomNumber({ [r.id]: r }, 'Rum')).toBe(5);
     expect(nextRoomNumber({}, 'Rum')).toBe(1);
+    expect(nextRoomNumber({ [r.id]: { ...r, name: 'Pannrum' } }, 'Rum')).toBe(2);
   });
 });
 

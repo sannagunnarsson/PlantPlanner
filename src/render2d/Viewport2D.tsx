@@ -46,6 +46,10 @@ export { fitToExtents } from './fit';
 const DRAG_PX = 4;
 const PICK_PX = 6;
 const SNAP_PX = 10;
+/** Draw tools: smaller object-snap aperture, capped in world units when zoomed out. */
+const DRAW_SNAP_PX = 8;
+const DRAW_SNAP_MAX_MM = 100;
+const DRAW_TOOLS: ReadonlySet<string> = new Set(['wall', 'room', 'opening', 'obstacle', 'component', 'route']);
 
 // ---- command line: `zoom fit|extents`, `zooma` ------------------------------------------------
 const FIT_WORDS = new Set(['fit', 'extents', 'e', 'all', 'a', 'alla', 'allt']);
@@ -406,7 +410,18 @@ export function Viewport2D() {
   // Enter / Escape / Backspace / Tab / Space go to the tool wherever focus is (except text fields).
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
-      if (!activeTool.current || useShellStore.getState().dialog || inField(e.target)) return;
+      if (!activeTool.current || useShellStore.getState().dialog) return;
+      // Ctrl/Cmd+Z with a draft removes its last point (like Backspace) instead of undoing the previous
+      // command. Also from the empty command line; with text there it stays the field's own undo.
+      const emptyCmd = e.target instanceof HTMLInputElement && e.target.hasAttribute('data-command-input') && e.target.value === '';
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && (emptyCmd || !inField(e.target))) {
+        if (forwardToolKey('Backspace')) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
+      }
+      if (inField(e.target)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === ' ') {
         e.preventDefault();
@@ -468,8 +483,17 @@ export function Viewport2D() {
     }
     const ortho = ui.snap.ortho !== e.shiftKey; // Shift temporarily toggles ortho
     let snap: SnapResult | null = null;
-    if (ui.snap.enabled && cands) snap = findSnap(raw, cands, { ...ui.snap, ortho, from: anchor ?? undefined }, SNAP_PX / ui.camera.scale);
-    else if (anchor && ortho) snap = { point: applyOrthoAndAngle(anchor, raw, true, 0), kind: 'ortho', sourceIds: [] };
+    const free = inst.freePoint?.() ?? false;
+    const drawing = DRAW_TOOLS.has(inst.id);
+    const tol = drawing ? Math.min(DRAW_SNAP_PX / ui.camera.scale, DRAW_SNAP_MAX_MM) : SNAP_PX / ui.camera.scale;
+    if (ui.snap.enabled && cands) {
+      snap = findSnap(raw, cands, {
+        ...ui.snap, drawing, preferFaceCorners: inst.preferFaceCorners?.() ?? false,
+        ortho: ortho && !free, from: free ? undefined : anchor ?? undefined,
+      }, tol);
+      // Grid finer than the aperture does not pull, but drawn points still land on whole mm.
+      if (!snap && drawing && ui.snap.grid) return { world: { x: Math.round(raw.x), y: Math.round(raw.y) }, raw, snap: null, shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey || e.metaKey };
+    } else if (anchor && ortho && !free) snap = { point: applyOrthoAndAngle(anchor, raw, true, 0), kind: 'ortho', sourceIds: [] };
     return { world: snap?.point ?? raw, raw, snap, shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey || e.metaKey };
   };
 
@@ -548,13 +572,17 @@ export function Viewport2D() {
     const p = useProjectStore.getState().project;
     if (!p) return false;
     const ids = movableOf(ui.selection);
+    const lockedCount = ui.selection.filter((i) => p.elements[i] && !isEditable(p, p.elements[i]!)).length;
+    // Same status-bar notice as Delete, plus the canvas message. (An unlocked opening is moved by its grips.)
+    const tell = (text: string) => {
+      flash(text);
+      useShellStore.getState().notify(text);
+    };
     if (ids.length === 0) {
-      flash(t('canvas.locked'));
+      if (lockedCount) tell(t('canvas.locked'));
       return false;
     }
-    if (ids.length < ui.selection.filter((i) => p.elements[i]?.type !== 'opening').length) {
-      flash(t('canvas.lockedSome', { n: ui.selection.length - ids.length }));
-    }
+    if (lockedCount) tell(t('canvas.lockedSome', { n: lockedCount }));
     const exclude = new Set(ids);
     for (const e of Object.values(p.elements)) if (e.type === 'opening' && exclude.has(e.hostWallId)) exclude.add(e.id);
     const cands = buildSnapCandidates(scene?.visible ?? [], p.componentDefinitions, { excludeIds: [...exclude] });
@@ -564,7 +592,7 @@ export function Viewport2D() {
       p.componentDefinitions,
     );
     // Snap the grabbed geometry's nearest grip (vertex/endpoint/midpoint/centre/port), never the raw cursor.
-    const ref = moveReference([...own.endpoints, ...own.midpoints, ...own.centers, ...own.ports].map((c) => c.point), d.startWorld);
+    const ref = moveReference([...own.endpoints, ...own.faceCorners, ...own.midpoints, ...own.centers, ...own.ports].map((c) => c.point), d.startWorld);
     drag.current = { kind: 'move', grab: d.startWorld, ref, ids, cands, delta: ZERO };
     setMovingIds(ids);
     return true;
@@ -594,7 +622,7 @@ export function Viewport2D() {
       const rawT = add(d.grip.pos, sub(w, d.startWorld));
       const snap = gripSnap(d, el, rawT, e.shiftKey);
       const target = snap?.point ?? rawT;
-      const edit = computeGripEdit({ project: p, el, grip: d.grip, target, raw: rawT, snap, scale: ui.camera.scale, shift: e.shiftKey, alt: e.altKey, lang: ui.language });
+      const edit = computeGripEdit({ project: p, el, grip: d.grip, target, raw: rawT, snap, scale: ui.camera.scale, shift: e.shiftKey, alt: e.altKey, lang: ui.language, sizeStepMm: ui.snap.enabled && ui.snap.grid ? ui.snap.gridSizeMm : undefined });
       d.edit = edit;
       setGripEdit({ key: d.grip.key, edit, at: sp });
       setSnapHit(snap && snap.kind !== 'grid' && snap.kind !== 'angle' && snap.kind !== 'ortho' ? snap : null);

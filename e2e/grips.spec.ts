@@ -100,14 +100,14 @@ test('obstacle: side + corner resize keep the opposite side; rotate handle snaps
   expect(await undoCount(page)).toBe(n0 + 1);
   await expect.poll(async () => num(await page.getByRole('textbox', { name: 'Bredd', exact: true }).inputValue())).toBe(1300);
 
-  // Corner grip: (+X,+Y) corner to (3000, 2400); the opposite corner (1500, 1750) stays.
+  // Corner grip: (+X,+Y) corner to (3000, 2400); the opposite corner (1500, 1750) stays. Sizes follow the 100 mm grid (650 -> 700).
   await dragGrip(page, 'corner:1:1', { x: 3000, y: 2400 });
   o = await el(page, id);
   expect(o.widthMm).toBe(1500);
-  expect(o.depthMm).toBe(650);
-  expect(o.position).toEqual({ x: 2250, y: 2075 });
+  expect(o.depthMm).toBe(700);
+  expect(o.position).toEqual({ x: 2250, y: 2100 });
   expect(await undoCount(page)).toBe(n0 + 2);
-  await expect.poll(async () => num(await page.getByRole('textbox', { name: 'Djup', exact: true }).inputValue())).toBe(650);
+  await expect.poll(async () => num(await page.getByRole('textbox', { name: 'Djup', exact: true }).inputValue())).toBe(700);
 
   // Rotation handle: drag towards -X of the centre -> 90° (15° steps).
   await dragGrip(page, 'rotate', { x: 600, y: 2150 });
@@ -254,9 +254,9 @@ test('obstacle tool: double-click does not report a zero size; press-drag-releas
   const id = await selected(page);
   expect(id).toMatch(/^obst_/);
   const o = await el(page, id);
-  // The second corner is snapped (angle step / grid) like a clicked one; the size is never zero.
-  expect(o.widthMm).toBeGreaterThan(500);
-  expect(o.depthMm).toBeGreaterThan(500);
+  // The second corner is free: no angle snap, exactly the dragged grid corner.
+  expect(o.widthMm).toBe(1000);
+  expect(o.depthMm).toBe(1500);
 });
 
 test('room tool: "c" key closes the draft (does not switch tools); rectangle by typed size with walls on the inner face', async ({ page }) => {
@@ -305,4 +305,83 @@ test('route tool: Enter finishes a clicked route; a component can be resized by 
   expect(await undoCount(page)).toBeGreaterThan(0);
   await undo(page);
   expect((await el(page, id)).sizeOverride ?? null).toBeNull();
+});
+
+test('Ctrl/Cmd+Z with a draft removes its last point and leaves the project alone', async ({ page }) => {
+  await newProject(page);
+  await cmd(page, 'hinder', 's 400;400', '6000;6000');
+  const n0 = await undoCount(page);
+  for (const tool of ['vägg', 'rum']) {
+    await cmd(page, tool);
+    for (const [x, y] of [[0, 0], [3000, 0], [3000, 2000]] as const) await clickWorld(page, x, y);
+    const vertices = page.getByTestId(/tool-preview-(wall|room)/).locator('[data-testid="draft-vertex"], circle, rect');
+    const before = await vertices.count();
+    await page.keyboard.press(undoKey);
+    expect(await vertices.count()).toBeLessThan(before);
+    expect(await undoCount(page)).toBe(n0);
+    await page.keyboard.press(undoKey);
+    await page.keyboard.press(undoKey);
+    expect(await undoCount(page)).toBe(n0);
+  }
+  // No draft left: normal project undo. From the empty command line it removes typed draft points too.
+  await cmd(page, '0;0', '1000;0');
+  await page.keyboard.press(undoKey);
+  await page.keyboard.press(undoKey);
+  expect(await undoCount(page)).toBe(n0);
+  await undo(page);
+  expect(await undoCount(page)).toBe(n0 - 1);
+});
+
+test('dragging a locked element shows the notice, no grips, nothing moves', async ({ page }) => {
+  await newProject(page);
+  await cmd(page, 'hinder', 's 1000;1000', '2000;2000');
+  const id = await selected(page);
+  await page.evaluate(async (i) => {
+    const { useProjectStore } = await import('/src/store/projectStore.ts');
+    const { setLocked } = await import('/src/commands/elements.ts');
+    useProjectStore.getState().execute(setLocked([i], true));
+  }, id);
+  await selectTool(page);
+  const a = await screen(page, 2000, 2000);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 60, a.y, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator('.pp-notice')).toContainText('låst');
+  await expect(page.getByTestId('grips')).toHaveCount(0);
+  expect((await el(page, id)).position).toEqual({ x: 2000, y: 2000 });
+});
+
+test('grips do not linger when another alternative is activated', async ({ page }) => {
+  await newProject(page);
+  for (const name of ['A', 'B']) {
+    await page.getByTestId('alt-new').click();
+    await page.getByTestId('alt-name-input').fill(name);
+    await page.getByTestId('alt-dialog-ok').click();
+  }
+  await page.getByText('Bibliotek', { exact: true }).click();
+  await page.locator('[data-testid^="lib-"]').first().click();
+  await cmd(page, '2000;2000');
+  const id = await selected(page);
+  const picker = page.getByTestId('alt-picker');
+  const pickSelected = async () => {
+    await selectTool(page);
+    await clickWorld(page, 2000, 2000);
+    expect(await selected(page)).toBe(id);
+    await expect(page.getByTestId('grips')).toBeVisible();
+  };
+  await pickSelected();
+  await picker.selectOption({ label: 'A' });
+  await expect(page.getByTestId('grips')).toHaveCount(0);
+  expect(await selected(page)).toBe('');
+  // Same without the toolbar's deselect (undo, command): the grips are still gone.
+  await picker.selectOption({ label: 'B' });
+  await pickSelected();
+  await page.evaluate(async () => {
+    const { useProjectStore } = await import('/src/store/projectStore.ts');
+    const { setActiveAlternative } = await import('/src/commands/alternatives.ts');
+    const s = useProjectStore.getState();
+    s.execute(setActiveAlternative(s.project!.alternatives.find((a) => a.name === 'A')!.id));
+  });
+  await expect(page.getByTestId('grips')).toHaveCount(0);
 });

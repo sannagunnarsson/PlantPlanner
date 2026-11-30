@@ -7,7 +7,7 @@
 import type { Command } from '@/store/projectStore';
 import type { Element, Id, Project, Vec2, Vec3 } from '@/domain/schema';
 import {
-  effectiveComponentSize, insertRoomVertexOutline, moveRoomEdgeOutline, moveRoomVertexOutline, normalizeAngleDeg, outlineProblem, planWallEdit,
+  effectiveComponentSize, insertRoomVertexOutline, moveRoomEdgeOutline, moveRoomVertexOutline, normalizeAngleDeg, isWallPlanValid, outlineProblem, planWallEdit,
   removeRoomVertexOutline, nextDoorSwing, roundMm, roundVec, validateOpeningOnWall, type WallEditPlan,
 } from '@/geometry';
 import { isEditable } from './elements';
@@ -91,6 +91,7 @@ export function rotateElement(id: Id, rotationDeg: number): Command {
 // ---- walls -------------------------------------------------------------------------------------
 
 function applyWallPlan(d: Project, plan: WallEditPlan): void {
+  if (!isWallPlanValid(plan)) return; // all or nothing: never collapse a connected wall
   for (const w of plan.walls) {
     const el = d.elements[w.id];
     if (el?.type !== 'wall' || !isEditable(d, el)) continue;
@@ -228,6 +229,10 @@ export function setRoutePoint(id: Id, index: number, to: Vec2 | Vec3, attach?: P
       if (el?.type !== 'route') return;
       const p = el.points[index];
       if (!p) return;
+      // Refuse a target on a neighbouring point: it would create a zero-length segment.
+      const target = { x: roundMm(to.x), y: roundMm(to.y), z: 'z' in to ? roundMm(to.z) : p.z };
+      const same = (q: Vec3 | undefined) => !!q && q.x === target.x && q.y === target.y && q.z === target.z;
+      if (same(el.points[index - 1]) || same(el.points[index + 1])) return;
       p.x = roundMm(to.x);
       p.y = roundMm(to.y);
       if ('z' in to) p.z = roundMm(to.z);
