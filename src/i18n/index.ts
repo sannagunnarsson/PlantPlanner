@@ -23,8 +23,10 @@ import analysis from './locales/analysis';
 import view3d from './locales/view3d';
 import inspector from './locales/inspector';
 import econ from './locales/econ';
+import optim from './locales/optim';
+import exportui from './locales/exportui';
 
-const bundles: LocaleBundle[] = [econ, analysis, view3d, inspector, networks, storage, library, modify, measure, shell, canvas, engineering, commands];
+const bundles: LocaleBundle[] = [optim, exportui, econ, analysis, view3d, inspector, networks, storage, library, modify, measure, shell, canvas, engineering, commands];
 const dict: Record<Lang, Dict> = { sv: {}, en: {} };
 for (const b of bundles) {
   Object.assign(dict.sv, b.sv);
