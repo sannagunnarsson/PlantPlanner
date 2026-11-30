@@ -4,3 +4,11 @@ dist
 test-results
 playwright-report
 coverage
+# Third-party reference images (no redistribution permission) – kept locally only
+images/
+# Local environment / secrets
+.env
+.env.*
+*.local
+# Local Claude settings
+.claude/settings.local.json
