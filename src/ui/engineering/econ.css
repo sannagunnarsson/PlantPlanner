@@ -1,0 +1,95 @@
+/* Energy/economics workspace (Milestone 5). Tokens only; every class is prefixed .pp-econ-. */
+.pp-econ-sheet { position: fixed; z-index: 40; display: flex; flex-direction: column; background: var(--color-paper); border-left: 1px solid var(--color-rule-strong); border-right: 1px solid var(--color-rule-strong); box-shadow: 0 2px 10px color-mix(in srgb, var(--color-ink) 12%, transparent); font-size: var(--text-sm); color: var(--color-ink); }
+.pp-econ-sheet button, .pp-econ-sheet input, .pp-econ-sheet select { font: inherit; color: inherit; }
+.pp-econ-head { flex: none; height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 12px; background: var(--color-chrome); border-bottom: 1px solid var(--color-rule); }
+.pp-econ-title { font-weight: 600; }
+.pp-econ-sub { color: var(--color-ink-2); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-econ-tabs { flex: none; }
+.pp-econ-banner { flex: none; display: flex; align-items: center; gap: 6px; padding: 4px 12px; background: color-mix(in srgb, var(--color-warn) 12%, var(--color-paper)); color: var(--color-ink); border-bottom: 1px solid color-mix(in srgb, var(--color-warn) 40%, var(--color-paper)); font-weight: 500; }
+.pp-econ-banner svg { color: var(--color-warn); flex: none; }
+.pp-econ-banner.is-error { background: color-mix(in srgb, var(--color-danger) 10%, var(--color-paper)); }
+.pp-econ-body { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px 24px; }
+
+.pp-econ-h { margin: 12px 0 4px; font-size: var(--text-sm); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.pp-econ-sec > .pp-econ-h:first-child { margin-top: 0; }
+.pp-econ-results > .pp-econ-sec, .pp-econ-results > .pp-seg { margin-top: 16px; }
+.pp-econ-results > .pp-seg { display: inline-flex; }
+.pp-econ-caption { margin: 0 0 8px; color: var(--color-ink-2); }
+.pp-econ-hint { margin: 4px 0; color: var(--color-ink-2); font-size: var(--text-xs); line-height: 1.45; }
+.pp-econ-warn { color: var(--color-warn); }
+.pp-econ-empty { color: var(--color-ink-2); }
+
+/* Inputs */
+.pp-econ-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 4px 28px; margin-bottom: 8px; }
+.pp-econ-frow { display: grid; grid-template-columns: minmax(0, 1fr) 190px 64px; align-items: center; min-height: 24px; border-bottom: 1px solid var(--color-draw-grid); gap: 6px; }
+.pp-econ-flabel { color: var(--color-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-econ-fval { min-width: 0; display: flex; align-items: center; }
+.pp-econ-funit { color: var(--color-ink-3); white-space: nowrap; }
+.pp-econ-in-wrap { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; position: relative; }
+.pp-econ-in { height: 20px; flex: 1; width: 100%; min-width: 48px; box-sizing: border-box; padding: 0 5px; border: 1px solid var(--color-rule-strong); border-radius: var(--radius-sm); background: var(--color-paper); text-align: right; font-variant-numeric: tabular-nums; }
+.pp-econ-in::placeholder { color: var(--color-ink-3); font-style: italic; }
+.pp-econ-in.is-invalid { border-color: var(--color-danger); }
+.pp-econ-in:focus-visible { outline: 2px solid var(--color-select); outline-offset: -1px; }
+.pp-econ-ferr { position: absolute; top: 100%; right: 0; z-index: 2; padding: 1px 4px; background: var(--color-paper); border: 1px solid var(--color-danger); border-radius: var(--radius-sm); font-size: var(--text-xs); white-space: nowrap; }
+.pp-econ-sel { height: 22px; width: 100%; min-width: 0; border: 1px solid var(--color-rule-strong); border-radius: var(--radius-sm); background: var(--color-paper); padding: 0 4px; }
+.pp-econ-ro { flex: 1; text-align: right; padding: 0 6px; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.pp-econ-tag { flex: none; min-width: 58px; box-sizing: border-box; text-align: center; font-size: var(--text-xs); line-height: 15px; padding: 0 4px; border-radius: var(--radius-sm); border: 1px solid var(--color-rule); color: var(--color-ink-2); background: var(--color-chrome); white-space: nowrap; }
+.pp-econ-tag.is-demo { border-color: color-mix(in srgb, var(--color-warn) 55%, var(--color-paper)); color: var(--color-warn); background: color-mix(in srgb, var(--color-warn) 8%, var(--color-paper)); }
+.pp-econ-tag.is-estimate { border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-paper)); color: var(--color-accent); background: var(--color-accent-soft); }
+.pp-econ-tag.is-manufacturer { border-color: color-mix(in srgb, var(--color-ok) 45%, var(--color-paper)); color: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 8%, var(--color-paper)); }
+.pp-econ-tag.is-missing { border-style: dashed; border-color: var(--color-info); color: var(--color-info); background: var(--color-paper); }
+.pp-econ-tag.is-def { font-style: italic; }
+.pp-econ-check { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; cursor: pointer; }
+.pp-econ-check input { margin: 0; }
+.pp-econ-profile { padding: 2px 0 4px; outline: none; }
+.pp-econ-months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px 6px; margin-top: 4px; }
+.pp-econ-month { display: flex; flex-direction: column; gap: 1px; color: var(--color-ink-2); font-size: var(--text-xs); }
+.pp-econ-link { border: 0; background: transparent; padding: 0; color: var(--color-accent); text-decoration: underline; text-decoration-color: var(--color-rule-strong); cursor: pointer; display: inline-flex; align-items: center; gap: 3px; text-align: left; }
+.pp-econ-link:hover { text-decoration-color: var(--color-accent); }
+.pp-econ-cellnote { display: block; font-size: var(--text-xs); margin-top: 2px; }
+
+/* Tables */
+.pp-econ-tablewrap { overflow-x: auto; max-width: 100%; }
+.pp-econ-table { border-collapse: collapse; font-variant-numeric: tabular-nums; min-width: 420px; }
+.pp-econ-table th, .pp-econ-table td { padding: 2px 8px; border-bottom: 1px solid var(--color-draw-grid); text-align: left; vertical-align: middle; height: 22px; }
+.pp-econ-table thead th { font-weight: 500; color: var(--color-ink-2); background: var(--color-chrome); border-bottom: 1px solid var(--color-rule); white-space: nowrap; position: sticky; top: 0; z-index: 1; }
+.pp-econ-table thead th.is-group { text-align: center; border-left: 1px solid var(--color-rule); }
+.pp-econ-table tbody th { font-weight: 400; color: var(--color-ink-2); white-space: nowrap; }
+.pp-econ-table .is-num { text-align: right; white-space: nowrap; }
+.pp-econ-table .is-unit { color: var(--color-ink-3); white-space: nowrap; }
+.pp-econ-table tbody tr:hover { background: var(--color-chrome); }
+.pp-econ-table:not(.is-compact) td.is-num { min-width: 120px; }
+.pp-econ-table.is-compact th, .pp-econ-table.is-compact td { height: 20px; padding: 1px 6px; }
+.pp-econ-alt-in td { min-width: 220px; }
+.pp-econ-swatch { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: var(--radius-sm); vertical-align: -1px; }
+.pp-econ-na { color: var(--color-info); font-size: var(--text-xs); }
+.pp-econ-formula { font-family: inherit; color: var(--color-ink-2); }
+
+/* Missing inputs */
+.pp-econ-missing { margin: 8px 0; padding: 4px 10px 6px; border-left: 2px solid var(--color-info); background: color-mix(in srgb, var(--color-info) 6%, var(--color-paper)); }
+.pp-econ-missing-h { display: flex; align-items: center; gap: 5px; font-weight: 500; color: var(--color-info); margin-bottom: 2px; }
+.pp-econ-missing ul { margin: 0; padding-left: 18px; line-height: 1.6; }
+.pp-econ-noresult > p:first-child { margin-top: 0; color: var(--color-ink-2); }
+
+/* Charts */
+.pp-econ-chartbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 4px; }
+.pp-econ-chartbar .pp-econ-h { margin: 0; }
+.pp-econ-inline { display: inline-flex; align-items: center; gap: 6px; color: var(--color-ink-2); }
+.pp-econ-inline .pp-econ-sel { width: auto; min-width: 180px; color: var(--color-ink); }
+.pp-econ-fig { margin: 4px 0 8px; max-width: 900px; }
+.pp-econ-chart { display: block; overflow: visible; }
+.pp-econ-axis text, .pp-econ-axis-x { font-size: var(--text-xs); fill: var(--color-ink-2); }
+.pp-econ-axis .is-grid { stroke: var(--color-draw-grid-major); stroke-width: 1; }
+.pp-econ-axis .is-zero { stroke: var(--color-ink-3); stroke-width: 1; }
+.pp-econ-axis-unit { font-size: var(--text-xs); fill: var(--color-ink-3); }
+.pp-econ-ref { fill: none; stroke: var(--color-ink); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.pp-econ-legend { list-style: none; margin: 2px 0 0; padding: 0 0 0 56px; display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--color-ink-2); font-size: var(--text-xs); }
+.pp-econ-legend li { display: inline-flex; align-items: center; gap: 5px; }
+.pp-econ-sens-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 10px 28px; }
+
+.pp-econ-collapse { border-top: 1px solid var(--color-rule); }
+.pp-econ-collapse:last-child { border-bottom: 1px solid var(--color-rule); }
+.pp-econ-collapse-h { display: flex; align-items: center; gap: 6px; width: 100%; height: 24px; padding: 0 4px; border: 0; background: transparent; cursor: pointer; text-align: left; font-weight: 500; }
+.pp-econ-collapse-h:hover { background: var(--color-chrome); }
+.pp-econ-collapse-h .pp-muted { font-weight: 400; }
+.pp-econ-lim { margin: 0; padding-left: 18px; line-height: 1.6; color: var(--color-ink-2); }

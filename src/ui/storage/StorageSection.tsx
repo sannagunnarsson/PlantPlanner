@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Minus, Plus } from 'lucide-react';
 import { formatNumber, useT } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
@@ -7,7 +7,7 @@ import { isEditable, newId, updateElement } from '@/commands/elements';
 import type { RoomElement, StorageConfig } from '@/domain/schema';
 import { Check, Num, ReadOnly, Txt } from './StorageFields';
 import {
-  addOutput, addRefill, angleDegFromDirection, calcRoomStorage, defaultStorage, directionFromAngleDeg,
+  addOutput, addRefill, angleDegFromDirection, boilerAutonomyForRoom, calcRoomStorage, defaultStorage, directionFromAngleDeg,
   kgToTonnes, patchOutput, patchRefill, removeOutput, removeRefill,
 } from './storageCalc';
 
@@ -35,6 +35,7 @@ export function StorageSection({ el }: { el: RoomElement }) {
   const lang = useUiStore((s) => s.language);
   const project = useProjectStore((s) => s.project);
   const execute = useProjectStore((s) => s.execute);
+  const withBoiler = useMemo(() => (project && el.roomKind === 'storage' && el.storage ? boilerAutonomyForRoom(project, el.id) : null), [project, el]);
   if (el.roomKind !== 'storage') return null;
   const editable = project ? isEditable(project, el) : false;
   const s = el.storage;
@@ -138,6 +139,11 @@ export function StorageSection({ el }: { el: RoomElement }) {
             <ReadOnly label={t('stor.r.energy')} value={f(calc.result.storage.storedEnergyMWh.value)} unit="MWh" />
             <ReadOnly label={t('stor.r.autAvg')} value={`${f(calc.result.storage.autonomyAtAverageH.value, 0)} h`} unit={`${f(calc.result.storage.autonomyAtAverageDays.value)} ${t('stor.days')}`} />
             <ReadOnly label={t('stor.r.autPeak')} value={`${f(calc.result.storage.autonomyAtPeakH.value, 0)} h`} unit={`${f(calc.result.storage.autonomyAtPeakDays.value)} ${t('stor.days')}`} />
+            <div className="pp-empty" style={{ padding: '4px 8px', color: withBoiler ? 'var(--color-ink)' : undefined }} data-testid="storage-boiler-autonomy">
+              {withBoiler
+                ? t('stor.r.withBoiler', { boiler: withBoiler.boilerName, nominal: f(withBoiler.autonomyAtNominalH, 0), average: f(withBoiler.autonomyAtAverageH, 0) })
+                : t('stor.r.withBoilerMissing')}
+            </div>
             <Head title={t('stor.formulas')} defaultOpen={false}>
               <div style={{ padding: '2px 8px 6px', display: 'grid', gridTemplateColumns: '1fr', gap: 4 }} data-testid="storage-trace">
                 {[...calc.result.fuel.trace, ...calc.result.storage.trace].map((st) => (

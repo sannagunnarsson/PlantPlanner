@@ -9,6 +9,7 @@ import { createEmptyProject } from '@/domain/factory';
 import { Element, type Phase, type Project, type RoomElement, type Vec2, type Vec3 } from '@/domain/schema';
 import { findWorldPort } from '@/networks/ports';
 import { builtinDefinitions } from '@/library/builtinDefinitions';
+import { demoEngineeringInputs } from '@/engineering/demoInputs';
 
 type ElementInput = z.input<typeof Element>;
 
@@ -294,6 +295,7 @@ export function createDemoProject(): Project {
   for (const def of builtinDefinitions()) project.componentDefinitions[def.id] = def;
 
   addDemoRoutes(project);
+  project.analysis.engineering = demoEngineeringInputs();
   return project;
 }
 

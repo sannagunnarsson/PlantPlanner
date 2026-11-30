@@ -6,6 +6,7 @@ import { useProjectStore } from '@/store/projectStore';
 import { setHidden, setLocked } from '@/commands/elements';
 import { deleteSelection } from './selectionActions';
 import { useShellStore } from './shellStore';
+import { useEconStore } from './engineering/econStore';
 import { TOOLS, mod, requestTool, isToolImplemented, plannedMilestoneOf } from './tools';
 import { openReferenceImagePicker } from '@/import/referenceImage';
 import { alignSelection, distributeSelection, groupSelection, rotateSelectionBy, selectionHasGroup, toggleIsolate, ungroupSelection } from './modifyActions';
@@ -170,7 +171,7 @@ function useMenus(): Menu[] {
     },
     {
       id: 'analyze', label: t('shell.menu.analyze'),
-      items: [{ label: t('shell.analyze.check'), disabled: !has, onSelect: () => { ui.setPanels({ bottom: true }); ui.setBottomTab('issues'); } }, planned(t('shell.analyze.energy')), planned(t('shell.analyze.economy'))],
+      items: [{ label: t('shell.analyze.check'), disabled: !has, onSelect: () => { ui.setPanels({ bottom: true }); ui.setBottomTab('issues'); } }, { label: t('econ.menu'), disabled: !has, onSelect: () => useEconStore.getState().openSheet() }],
     },
     {
       id: 'tools', label: t('shell.menu.tools'),

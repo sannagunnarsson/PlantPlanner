@@ -42,3 +42,27 @@ describe('storageCalc', () => {
     expect(s.refillOpenings[0]!.position.y).toBe(7000);
   });
 });
+
+import { createDemoProject } from '@/demo/demoProject';
+import { demoEngineeringInputs } from '@/engineering/demoInputs';
+import { boilerAutonomyForRoom } from './storageCalc';
+
+describe('boilerAutonomyForRoom', () => {
+  it('returns autonomy with the active alternative boiler', () => {
+    const p = createDemoProject();
+    p.analysis = { engineering: demoEngineeringInputs() };
+    const a = boilerAutonomyForRoom(p, 'demo-room-storage');
+    expect(a?.boilerName).toBe('Panna A 150 kW');
+    const eKwh = 76 * 250 * (5.3 * 0.65 - 0.6783 * 0.35);
+    expect(a?.autonomyAtNominalH).toBeCloseTo(eKwh / (150 / 0.92), 6);
+    p.activeAlternativeId = 'demo-alt-b';
+    expect(boilerAutonomyForRoom(p, 'demo-room-storage')?.autonomyAtNominalH).toBeCloseTo(eKwh / (200 / 0.91), 6);
+  });
+  it('is null without inputs or for another room', () => {
+    const p = createDemoProject();
+    p.analysis = {};
+    expect(boilerAutonomyForRoom(p, 'demo-room-storage')).toBeNull();
+    p.analysis = { engineering: demoEngineeringInputs() };
+    expect(boilerAutonomyForRoom(p, 'demo-room-boiler')).toBeNull();
+  });
+});

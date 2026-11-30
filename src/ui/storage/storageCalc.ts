@@ -1,7 +1,8 @@
 /** Pure helpers: fuel + storage calculation for a storage room, and config edit helpers. */
 import { area } from '@/geometry';
-import { StorageConfig, type RoomElement } from '@/domain/schema';
+import { StorageConfig, type Project, type RoomElement } from '@/domain/schema';
 import { computeFuel, computeStorage, type Calc, type FuelResult, type StorageResult } from '@/engineering';
+import { compareAlternatives, IMPLICIT_ALTERNATIVE_ID } from '@/engineering/compare';
 
 export const mm2ToM2 = (mm2: number): number => mm2 / 1e6;
 export const mmToM = (mm: number): number => mm / 1000;
@@ -35,6 +36,27 @@ export function calcRoomStorage(room: RoomElement): Calc<RoomStorageResult> | nu
   });
   if (!storage.ok) return storage;
   return { ok: true, result: { fuel: fuel.result, storage: storage.result } };
+}
+
+export interface BoilerAutonomy {
+  boilerName: string;
+  autonomyAtNominalH: number;
+  autonomyAtAverageH: number;
+}
+
+/**
+ * Autonomy of this storage room with the boiler of the ACTIVE alternative (from the alternative
+ * comparison). Null when the room is not the project's single storage room, there is no active
+ * alternative, or the comparison lacks inputs for it.
+ */
+export function boilerAutonomyForRoom(project: Project, roomId: string): BoilerAutonomy | null {
+  const altId = project.alternatives.length ? project.activeAlternativeId : IMPLICIT_ALTERNATIVE_ID;
+  if (!altId) return null;
+  const cmp = compareAlternatives(project);
+  if (cmp.storageRoomId !== roomId) return null;
+  const a = cmp.alternatives.find((x) => x.alternativeId === altId);
+  if (!a?.storage || !a.boilerName) return null;
+  return { boilerName: a.boilerName, autonomyAtNominalH: a.storage.autonomyAtNominalH, autonomyAtAverageH: a.storage.autonomyAtAverageH };
 }
 
 export const defaultStorage = (): StorageConfig => StorageConfig.parse({});

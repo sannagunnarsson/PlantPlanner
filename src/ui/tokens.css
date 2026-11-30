@@ -44,6 +44,13 @@
   --color-draw-grid: #eef0f3;
   --color-draw-grid-major: #dde1e6;
 
+  /* Charts: one colour per design alternative (energy/economics workspace) */
+  --color-alt-1: #2f5d8a;
+  --color-alt-2: #c27c0e;
+  --color-alt-3: #2e8a7a;
+  --color-alt-4: #8a4f8f;
+  --color-alt-5: #6b6f76;
+
   --radius-sm: 2px;
   --radius-md: 3px;
 

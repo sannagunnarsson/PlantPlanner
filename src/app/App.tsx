@@ -11,6 +11,7 @@ import { BottomPanel } from '@/ui/BottomPanel';
 import { StatusBar } from '@/ui/StatusBar';
 import { Splitter } from '@/ui/Splitter';
 import { Dialogs } from '@/ui/Dialogs';
+import { EconWorkspace } from '@/ui/engineering/EconWorkspace';
 import { initSession, setupAutosave } from './projectSession';
 import { useShortcuts } from './useShortcuts';
 
@@ -81,6 +82,7 @@ export function App() {
         )}
       </div>
       <StatusBar />
+      <EconWorkspace />
       <Dialogs />
     </div>
   );
