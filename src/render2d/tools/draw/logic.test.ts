@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ComponentDefinition, WallElement } from '@/domain/schema';
 import { area, componentFootprint } from '@/geometry';
 import {
-  buildComponent, buildObstacle, buildRoom, buildWallChain, checkRoomOutline, findHostWall, nextRoomNumber, nextSwing,
+  buildComponent, buildObstacle, buildRoom, buildWallChain, checkRoomOutline, findHostWall, nextRoomNumber, nameSequentially, nextSwing,
   offsetAlongWall, OPENING_DEFAULTS, placeOpening, pushPoint, rectFromCorners,
 } from './logic';
 import { angleOption, lengthOption, looksLikePoint, matchOption, parsePointInput } from './input';
@@ -132,5 +132,16 @@ describe('obstacle and component placement', () => {
     const xs = fp.map((p) => p.x);
     expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(1000, 9); // rotated 90°: depth along X
     expect(buildComponent(def, { x: 0, y: 0 }, 0, { levelId: 'l', layerId: 'e', activeAlternativeId: null }).alternativeIds).toEqual([]);
+  });
+});
+
+describe('nameSequentially', () => {
+  it('names unnamed walls after the highest existing number and keeps given names', () => {
+    const o = { thicknessMm: 200, heightMm: 3000, levelId: 'lv', layerId: 'ly' };
+    const [old] = buildWallChain([{ x: 0, y: 0 }, { x: 1000, y: 0 }], false, o);
+    const existing = { [old!.id]: { ...old!, name: 'Vägg 3' } };
+    const fresh = buildWallChain([{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 1000 }], false, o);
+    fresh[1] = { ...fresh[1]!, name: 'Fasad' };
+    expect(nameSequentially(fresh, existing, 'Vägg').map((w) => w.name)).toEqual(['Vägg 4', 'Fasad']);
   });
 });

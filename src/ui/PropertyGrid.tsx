@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight, Minus, Plus } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
+import { setElementAlternatives } from '@/commands/alternatives';
 import { isEditable, setLocked, updateElement } from '@/commands/elements';
 import { setRoomOutline, setWallLengthAngle, validateOutline } from '@/commands/modify';
 import { angleDeg, area, perimeter, wallDirection, wallLength } from '@/geometry';
@@ -138,6 +139,48 @@ function CheckField({ label, value, onCommit, disabled, mixed }: { label: string
         ref={(el) => { if (el) el.indeterminate = !!mixed; }}
         onChange={(e) => onCommit(e.target.checked)}
       />
+    </Prop>
+  );
+}
+
+function AlternativeField({ project, els, disabled }: { project: Project; els: Element[]; disabled?: boolean }) {
+  const t: T = useT();
+  const execute = useProjectStore((s) => s.execute);
+  if (project.alternatives.length === 0) return null;
+  const ids = els.map((e) => e.id);
+  const count = (altId: string) => els.filter((e) => e.alternativeIds.includes(altId)).length;
+  const allShared = els.every((e) => e.alternativeIds.length === 0);
+  return (
+    <Prop label={t('shell.alt.memberOf')}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '2px 0' }} data-testid="prop-alternatives">
+        {project.alternatives.map((a) => {
+          const n = count(a.id);
+          return (
+            <label key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <input
+                type="checkbox" aria-label={a.name} checked={n === els.length} disabled={disabled}
+                ref={(el) => { if (el) el.indeterminate = n > 0 && n < els.length; }}
+                onChange={(e) => {
+                  // Per element: add/remove this alternative, keeping its other memberships.
+                  const cur = els.map((x) => x.alternativeIds);
+                  const next = e.target.checked ? cur.map((c) => (c.includes(a.id) ? c : [...c, a.id])) : cur.map((c) => c.filter((x) => x !== a.id));
+                  // Group elements with identical resulting lists into one command each.
+                  const groups = new Map<string, { ids: string[]; alts: string[] }>();
+                  next.forEach((alts, i) => {
+                    const k = alts.slice().sort().join('|');
+                    const g = groups.get(k) ?? { ids: [], alts };
+                    g.ids.push(ids[i]!);
+                    groups.set(k, g);
+                  });
+                  for (const g of groups.values()) execute(setElementAlternatives(g.ids, g.alts));
+                }}
+              />
+              {a.name}
+            </label>
+          );
+        })}
+        {allShared && <span className="pp-muted">{t('shell.alt.shared')}</span>}
+      </div>
     </Prop>
   );
 }
@@ -350,6 +393,7 @@ function SingleProps({ project, el }: { project: Project; el: Element }) {
         <TextField label={t('shell.f.name')} value={el.name} disabled={!editable} onCommit={(v) => set({ name: v })} />
         <SelectField label={t('shell.f.level')} value={el.levelId} disabled={!editable} onCommit={(v) => set({ levelId: v })} options={project.levels.map((l) => [l.id, l.name])} />
         <SelectField label={t('shell.f.layer')} value={el.layerId} disabled={!editable} onCommit={(v) => set({ layerId: v })} options={project.layers.map((l) => [l.id, layerName(l, t)])} />
+        <AlternativeField project={project} els={[el]} disabled={!editable} />
         <SelectField label={t('shell.f.phase')} value={el.phase} disabled={!editable} onCommit={(v) => set({ phase: v as Element['phase'] })}
           options={(['existing', 'proposed', 'demolish'] as const).map((p) => [p, t(`shell.phase.${p}`)])} />
       </Group>
@@ -389,6 +433,7 @@ function MultiProps({ project, els }: { project: Project; els: Element[] }) {
         <SelectField label={t('shell.f.layer')} value={common('layerId')} mixed={mixedStr}
           options={project.layers.map((l) => [l.id, layerName(l, t)])}
           onCommit={(v) => execute(patchElements(ids, { layerId: v }))} />
+        <AlternativeField project={project} els={els} disabled={els.every((e) => !isEditable(project, e))} />
       </Group>
       <Group title={t('shell.props.constraints')}>
         <CheckField label={t('shell.f.locked')} value={allLocked} mixed={someLocked && !allLocked} onCommit={(v) => execute(setLocked(ids, v))} />

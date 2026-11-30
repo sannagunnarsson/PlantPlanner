@@ -116,6 +116,13 @@ export function nextRoomNumber(elements: Readonly<Record<Id, Element>>, prefix: 
   return max + 1;
 }
 
+/** Give unnamed new elements sequential "<prefix> N" names, continuing after names already in use. */
+export function nameSequentially<E extends Element>(els: E[], elements: Readonly<Record<Id, Element>>, prefix: string): E[] {
+  if (els.length === 0) return els;
+  let n = nextRoomNumber(elements, prefix, els[0]!.type);
+  return els.map((e) => (e.name ? e : { ...e, name: `${prefix} ${n++}` }));
+}
+
 // ---- openings ---------------------------------------------------------------------------------
 
 export type OpeningKind = OpeningElement['openingKind'];

@@ -1,7 +1,7 @@
 /** Transient shell state: dialogs, left-panel tab, command log, notices. Not part of the project. */
 import { create } from 'zustand';
 
-export type DialogId = 'start' | 'open' | 'new' | 'saveVersion' | 'versions' | 'duplicate' | null;
+export type DialogId = 'start' | 'open' | 'new' | 'saveVersion' | 'versions' | 'duplicate' | 'altNew' | 'altRename' | 'altDelete' | null;
 export type LeftTab = 'project' | 'library' | 'layers';
 export interface LogLine {
   id: number;

@@ -35,6 +35,7 @@ export function SensitivityTab({ result, altIndex }: { result: ComparisonResult;
                 title={t('econ.s.chartTitle', { name: a.name })} desc={t('econ.s.chartDesc')} rows={rows} unit={`Δ ${t('econ.unit.sekPerMWh')}`}
                 colorIndex={altIndex(a.alternativeId)} lowLabel={pct(lo)} highLabel={pct(hi)}
               />
+              <div className="pp-econ-tablewrap">
               <table className="pp-econ-table is-compact">
                 <thead>
                   <tr>
@@ -58,6 +59,7 @@ export function SensitivityTab({ result, altIndex }: { result: ComparisonResult;
                   ))}
                 </tbody>
               </table>
+              </div>
               <p className="pp-econ-hint">{t('econ.s.unit')}</p>
             </section>
           );

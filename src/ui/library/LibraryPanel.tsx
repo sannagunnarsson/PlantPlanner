@@ -47,7 +47,10 @@ export function LibraryPanel() {
       a.push(d);
       m.set(d.category, a);
     }
-    return Array.from(m.entries());
+    // Stable order: arming a built-in copies it into the project, which must not reorder the list under the cursor.
+    const lang = useUiStore.getState().language;
+    for (const a of m.values()) a.sort((x, y) => x.name.localeCompare(y.name, lang) || x.id.localeCompare(y.id));
+    return Array.from(m.entries()).sort(([a], [b]) => t(`shell.cat.${a}`).localeCompare(t(`shell.cat.${b}`), lang));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project, query, useUiStore.getState().language]);
 

@@ -11,7 +11,7 @@ import { sub } from '@/geometry';
 import { registerTool } from '../registry';
 import type { InteractiveTool, ToolContext } from '../types';
 import { lengthOption, looksLikePoint, parsePointInput } from './input';
-import { buildWallChain, pushPoint } from './logic';
+import { buildWallChain, nameSequentially, pushPoint } from './logic';
 import { PGroup, PLine, PVertex, PWallBand } from './preview';
 
 const CLOSE_WORDS = new Set(['c', 'close', 'stäng', 'stang', 'st']);
@@ -32,7 +32,7 @@ export function createWallTool(): InteractiveTool {
       ctx.error(t('canvas.err.tooFew', { n: closed ? 3 : 2 }));
       return false;
     }
-    const walls = buildWallChain(points, closed, { thicknessMm, heightMm, levelId: ctx.levelId, layerId: ctx.layerFor('wall') });
+    const walls = nameSequentially(buildWallChain(points, closed, { thicknessMm, heightMm, levelId: ctx.levelId, layerId: ctx.layerFor('wall') }), ctx.project.elements, t('shell.type.wall'));
     if (walls.length === 0) return false;
     ctx.execute(addElements(walls));
     ctx.select(walls.map((w) => w.id));
@@ -73,6 +73,8 @@ export function createWallTool(): InteractiveTool {
       }
       if (key === 'Escape') {
         if (points.length === 0) return false;
+        // Like CAD polylines: Esc keeps the segments already drawn and only drops the rubber band.
+        if (points.length >= 2) return commit(ctx, false) || true;
         reset();
         ctx.refresh();
         return true;

@@ -1,9 +1,10 @@
-import { Undo2, Redo2, Magnet } from 'lucide-react';
+import { Undo2, Redo2, Magnet, Plus, Pencil, Trash2 } from 'lucide-react';
 import { useT } from '@/i18n';
 import { useUiStore, type ViewMode } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
 import { setActiveAlternative } from '@/commands/alternatives';
 import { inActiveAlternative } from '@/commands/visibility';
+import { useShellStore } from './shellStore';
 import { TOOLS, isToolImplemented, mod, plannedMilestoneOf, requestTool } from './tools';
 
 export function Toolbar() {
@@ -72,25 +73,38 @@ function AlternativePicker() {
   const t = useT();
   const project = useProjectStore((s) => s.project);
   const execute = useProjectStore((s) => s.execute);
-  if (!project || project.alternatives.length === 0) return null;
+  const openDialog = useShellStore((s) => s.openDialog);
+  if (!project) return null;
   const active = project.activeAlternativeId;
   const current = project.alternatives.find((a) => a.id === active);
   return (
-    <label className="pp-tb-alt" title={current?.description || t('shell.alt.allHint')}>
-      <span className="pp-tb-alt-label">{t('shell.alt.label')}</span>
-      <select
-        className="pp-input" aria-label={t('shell.alt.label')} data-testid="alt-picker" value={active ?? ''}
-        onChange={(e) => {
-          execute(setActiveAlternative(e.target.value || null));
-          // Drop selected elements that are no longer part of the active alternative.
-          const p = useProjectStore.getState().project;
-          const ui = useUiStore.getState();
-          if (p) ui.select(ui.selection.filter((id) => { const el = p.elements[id]; return !!el && inActiveAlternative(p, el); }));
-        }}
-      >
-        {project.alternatives.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        <option value="">{t('shell.alt.all')}</option>
-      </select>
-    </label>
+    <div className="pp-tb-alt">
+      <label className="pp-tb-alt" title={current?.description || t('shell.alt.allHint')}>
+        <span className="pp-tb-alt-label">{t('shell.alt.label')}</span>
+        <select
+          className="pp-input" aria-label={t('shell.alt.label')} data-testid="alt-picker" value={active ?? ''}
+          onChange={(e) => {
+            execute(setActiveAlternative(e.target.value || null));
+            // Drop selected elements that are no longer part of the active alternative.
+            const p = useProjectStore.getState().project;
+            const ui = useUiStore.getState();
+            if (p) ui.select(ui.selection.filter((id) => { const el = p.elements[id]; return !!el && inActiveAlternative(p, el); }));
+          }}
+        >
+          {project.alternatives.length === 0 && <option value="">{t('shell.alt.none')}</option>}
+          {project.alternatives.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          {project.alternatives.length > 0 && <option value="">{t('shell.alt.all')}</option>}
+        </select>
+      </label>
+      <button type="button" className="pp-btn pp-icon-btn" data-testid="alt-new" title={t('shell.alt.newTitle')} aria-label={t('shell.alt.newTitle')} onClick={() => openDialog('altNew')}>
+        <Plus size={15} strokeWidth={1.75} />
+      </button>
+      <button type="button" className="pp-btn pp-icon-btn" data-testid="alt-rename" title={t('shell.alt.renameTitle')} aria-label={t('shell.alt.renameTitle')} disabled={!current} onClick={() => openDialog('altRename')}>
+        <Pencil size={15} strokeWidth={1.75} />
+      </button>
+      <button type="button" className="pp-btn pp-icon-btn" data-testid="alt-delete" title={t('shell.alt.delete')} aria-label={t('shell.alt.delete')} disabled={!current} onClick={() => openDialog('altDelete')}>
+        <Trash2 size={15} strokeWidth={1.75} />
+      </button>
+    </div>
   );
 }

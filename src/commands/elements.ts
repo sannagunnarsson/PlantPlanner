@@ -25,7 +25,14 @@ export function addElements(elements: Element[], label?: string): Command {
       ? { labelKey: `cmd.add.${elements[0]!.type}` }
       : { labelKey: 'cmd.add.many', labelVars: { n: elements.length } }),
     apply: (d) => {
-      for (const el of elements) d.elements[el.id] = el;
+      const active = d.activeAlternativeId;
+      for (const el of elements) {
+        // New equipment and routes drawn while an alternative is active belong to it; rooms/walls/openings stay shared.
+        if (active && (el.type === 'component' || el.type === 'route') && el.alternativeIds.length === 0
+          && d.alternatives.some((a) => a.id === active)) {
+          d.elements[el.id] = { ...el, alternativeIds: [active] } as Element;
+        } else d.elements[el.id] = el;
+      }
     },
   };
 }

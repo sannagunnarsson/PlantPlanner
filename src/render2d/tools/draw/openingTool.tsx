@@ -13,7 +13,7 @@ import { isElementVisible } from '@/commands/visibility';
 import { registerTool } from '../registry';
 import type { InteractiveTool, ToolContext } from '../types';
 import { keyword, lengthOption, looksLikePoint, parsePointInput } from './input';
-import { findHostWall, nextSwing, OPENING_DEFAULTS, offsetAlongWall, placeOpening, type OpeningKind, type OpeningPlacement, type Swing } from './logic';
+import { findHostWall, nameSequentially, nextSwing, OPENING_DEFAULTS, offsetAlongWall, placeOpening, type OpeningKind, type OpeningPlacement, type Swing } from './logic';
 import { BAD, PGroup, PWallBand } from './preview';
 import { OpeningView } from '../../ElementViews';
 import { pts } from '../../drawStyle';
@@ -67,8 +67,9 @@ export function createOpeningTool(): InteractiveTool {
       ctx.error(t('canvas.opening.invalid', { kind: kindName(), reason: t(`canvas.fit.${pl.reason}`) }));
       return;
     }
-    ctx.execute(addElements([pl.opening]));
-    ctx.select([pl.opening.id]);
+    const [opening] = nameSequentially([pl.opening], ctx.project.elements, kindName());
+    ctx.execute(addElements([opening!]));
+    ctx.select([opening!.id]);
     ctx.print(t('canvas.opening.created', { kind: kindName(), off: formatNumber(lang(), pl.opening.offsetAlongMm, 0) }));
     ctx.refresh();
   };

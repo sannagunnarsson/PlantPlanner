@@ -14,7 +14,7 @@ function TraceTable({ steps }: { steps: TraceStep[] }) {
   const fmt = useFmt();
   if (!steps.length) return null;
   return (
-    <table className="pp-econ-table is-compact">
+    <div className="pp-econ-tablewrap"><table className="pp-econ-table is-compact">
       <thead>
         <tr><th scope="col">{t('econ.t.step')}</th><th scope="col">{t('econ.t.formula')}</th><th scope="col" className="is-num">{t('econ.t.value')}</th><th scope="col" className="is-unit">{t('econ.col.unit')}</th></tr>
       </thead>
@@ -28,7 +28,7 @@ function TraceTable({ steps }: { steps: TraceStep[] }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></div>
   );
 }
 
@@ -36,7 +36,7 @@ function ResolvedTable({ rows, testId }: { rows: ResolvedValue[]; testId?: strin
   const t = useT();
   const fmt = useFmt();
   return (
-    <table className="pp-econ-table is-compact" data-testid={testId}>
+    <div className="pp-econ-tablewrap"><table className="pp-econ-table is-compact" data-testid={testId}>
       <thead><tr><th scope="col">{t('econ.col.input')}</th><th scope="col" className="is-num">{t('econ.t.value')}</th><th scope="col" className="is-unit">{t('econ.col.unit')}</th><th scope="col">{t('econ.t.source')}</th></tr></thead>
       <tbody>
         {rows.map((r, i) => (
@@ -48,7 +48,7 @@ function ResolvedTable({ rows, testId }: { rows: ResolvedValue[]; testId?: strin
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></div>
   );
 }
 

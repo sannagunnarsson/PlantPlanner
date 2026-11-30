@@ -262,6 +262,19 @@ const rows: [string, string, string][] = [
   // Design alternatives
   ['shell.alt.label', 'Alternativ', 'Alternative'],
   ['shell.alt.all', 'Alla (jämför)', 'All (compare)'],
+  ['shell.alt.defaultName', 'Alternativ {n}', 'Alternative {n}'],
+  ['shell.alt.name', 'Namn på alternativ', 'Alternative name'],
+  ['shell.alt.new', 'Nytt alternativ', 'New alternative'],
+  ['shell.alt.newTitle', 'Nytt alternativ…', 'New alternative…'],
+  ['shell.alt.rename', 'Byt namn på alternativ', 'Rename alternative'],
+  ['shell.alt.renameTitle', 'Byt namn…', 'Rename…'],
+  ['shell.alt.delete', 'Ta bort alternativ', 'Delete alternative'],
+  ['shell.alt.confirmDelete',
+    'Ta bort alternativet "{name}"? {n} element som bara ingår i detta alternativ tas också bort. Åtgärden kan ångras med Ångra.',
+    'Delete alternative "{name}"? {n} elements that belong only to this alternative are deleted too. Undo reverts this.'],
+  ['shell.alt.none', 'Inga alternativ', 'No alternatives'],
+  ['shell.alt.memberOf', 'Ingår i alternativ', 'In alternatives'],
+  ['shell.alt.shared', 'Alla alternativ (gemensamt)', 'All alternatives (shared)'],
   ['shell.alt.allHint', 'Visar befintligt och alla alternativ samtidigt.', 'Shows existing elements and every alternative at once.'],
 
   // Bottom panel

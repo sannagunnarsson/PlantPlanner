@@ -83,5 +83,17 @@
 - QA (independent, round 1): no blockers/majors. Fixed: result no longer stuck "stale" after undo (layout fingerprint instead of identity), changing run settings clears old results, ghost hidden on stale results, dpi/px strings via i18n, inline styles moved to CSS, PNG background from colour constants, CSV formula guard documented in the hint. Tests: 380 unit, 45 e2e.
 - Limits: heuristic only (UI states "not optimal or approved"); route lengths are Manhattan estimates, routes are not re-routed on apply (end points follow ports); export label placement heuristic, zones/reference images/port names not drawn, font not embedded; real print/PDF output, PNG rasterisation and Excel opening not verified by automated tests; CSV includes hidden elements.
 
-## Next: Milestone 7 – Final QA
-Run the full 14-step acceptance scenario end to end (create project → irregular boiler room with exact dimensions → storage → door/culvert → existing water/vent/chimney → lock → two boilers → place/rotate in alternatives → connect storage output to boiler input → collisions/clearances → 2D/3D → energy/fuel/lifecycle comparison → save/reopen → export), fix what breaks, final docs.
+## Milestone 7 – Final QA (DONE 2026-11-30)
+- Acceptance: `e2e/m7-acceptance.spec.ts` runs all 14 steps from an empty project through the UI (typed measurements, storage, door/culvert, existing installations, lock, two boilers in Alt A/Alt B, storage→boiler route, issues, 2D/3D, side-by-side energy/economics, save/reload + JSON round trip, SVG/CSV export). Passes; full suite run twice without flakes.
+- Independent hand walkthrough (new project + demo) found one blocker, now fixed: alternatives could not be created. Added: Toolbar picker always shown with Nytt/Byt namn/Ta bort (delete confirms how many elements go with it), "Ingår i alternativ" in the property grid (single + multi), new components/routes join the active alternative (`addElements`), commands in `src/commands/alternatives.ts` (`e2e/m7-alternatives.spec.ts`).
+- Other fixes: economics sheet tables scroll inside their own wrappers (usable at 1024 px with panels open); a non-demo project using the default monthly profile now says exactly that instead of "fiktiva demodata"; new walls/openings get sequential names ("Vägg 4", "Dörr 2"); Esc in the wall tool keeps drawn segments; library list order is stable when a built-in is armed.
+- Docs: ARCHITECTURE.md rewritten (all modules, boundaries, known cross-module imports), DECISIONS.md #11–19, new README.md.
+- Tests: 385 unit, 47 e2e, typecheck clean.
+
+## Open items after M7 (not fixed)
+- No "duplicate alternative"; rename/delete act on the active alternative; a mixed multi-selection membership edit can take more than one undo step.
+- Room tool does not create walls unless "väggar på"; with walls on, a shared edge between adjacent rooms gets two walls.
+- Port hover tooltips do not name the port kind; new routes default to Ø50 and warn against larger ports until resized.
+- Optimiser panel covers much of the canvas below ~1200 px width.
+- Cross-module imports listed in docs/ARCHITECTURE.md ("Known deviations") are not refactored.
+- Not verified by automation: real printing/PDF, PNG rasterisation, opening CSV in Excel, English UI walkthrough.

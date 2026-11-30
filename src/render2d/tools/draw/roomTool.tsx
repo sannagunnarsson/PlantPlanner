@@ -11,7 +11,7 @@ import { addElements } from '@/commands/elements';
 import { registerTool } from '../registry';
 import type { InteractiveTool, ToolContext } from '../types';
 import { keyword, lengthOption, looksLikePoint, matchOption, parsePointInput } from './input';
-import { buildRoom, buildWallChain, checkRoomOutline, nextRoomNumber, pushPoint, type RoomKind } from './logic';
+import { buildRoom, buildWallChain, checkRoomOutline, nameSequentially, nextRoomNumber, pushPoint, type RoomKind } from './logic';
 import { BAD, PGroup, PLine, PPolyline, PVertex } from './preview';
 
 const CLOSE_WORDS = new Set(['c', 'close', 'stäng', 'stang']);
@@ -59,7 +59,7 @@ export function createRoomTool(): InteractiveTool {
       layerId: ctx.layerFor('room'),
     });
     const walls = withWalls
-      ? buildWallChain(r.outline, true, { thicknessMm: WALL_THICKNESS, heightMm: ceiling, baseElevationMm: floorZ, levelId: ctx.levelId, layerId: ctx.layerFor('wall') })
+      ? nameSequentially(buildWallChain(r.outline, true, { thicknessMm: WALL_THICKNESS, heightMm: ceiling, baseElevationMm: floorZ, levelId: ctx.levelId, layerId: ctx.layerFor('wall') }), ctx.project.elements, t('shell.type.wall'))
       : [];
     ctx.execute(addElements([room, ...walls]));
     ctx.select([room.id]);

@@ -2,6 +2,10 @@ import type { LocaleBundle } from '../index';
 
 /** Command history labels. Commands carry a `labelKey`; the History tab translates it. */
 const rows: Array<[string, string, string]> = [
+  ['cmd.alt.add', 'Nytt alternativ {name}', 'New alternative {name}'],
+  ['cmd.alt.rename', 'Byt namn på alternativ till {name}', 'Rename alternative to {name}'],
+  ['cmd.alt.delete', 'Ta bort alternativ', 'Delete alternative'],
+  ['cmd.alt.assign', 'Ändra ingår i alternativ', 'Change alternative membership'],
   ['cmd.add.room', 'Lägg till rum', 'Add room'],
   ['cmd.addDefinition', 'Lägg till komponenttyp {name}', 'Add component type {name}'],
   ['cmd.add.wall', 'Lägg till vägg', 'Add wall'],

@@ -12,6 +12,7 @@ const rows: [string, string, string][] = [
   ['econ.tab.sensitivity', 'Känslighet', 'Sensitivity'],
   ['econ.tab.trace', 'Spårbarhet', 'Traceability'],
   ['econ.banner.demo', 'Resultaten bygger på fiktiva demodata – inte för beslut.', 'Results are based on fictional demo data – not for decisions.'],
+  ['econ.banner.demoProfile', 'Månadsfördelningen är en fiktiv standardprofil – ange en egen profil under Indata innan resultaten används för beslut.', 'The monthly distribution is a fictional default profile – enter your own profile under Inputs before using the results for decisions.'],
   ['econ.banner.invalid', 'Sparade indata kunde inte läsas och har ersatts med tomma värden.', 'Stored inputs could not be read and were replaced by empty values.'],
   ['econ.calcError', 'Beräkningen misslyckades: {msg}', 'Calculation failed: {msg}'],
 

@@ -4,6 +4,8 @@ import { useT } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
 import { listVersions, type ProjectSummary } from '@/persistence/db';
+import { addAlternative, renameAlternative, deleteAlternative, elementsOnlyInAlternative } from '@/commands/alternatives';
+import { newId } from '@/commands/elements';
 import { useShellStore } from './shellStore';
 import {
   newProject, openProject, duplicateById, duplicateCurrent, deleteById, saveNamedVersion, restoreVersion, pickAndImport, loadDemo, listAll, type ImportError,
@@ -49,8 +51,63 @@ export function Dialogs() {
   if (dialog === 'new') return <PromptDialog kind="new" onClose={close} />;
   if (dialog === 'saveVersion') return <PromptDialog kind="saveVersion" onClose={close} />;
   if (dialog === 'duplicate') return <PromptDialog kind="duplicate" onClose={close} />;
+  if (dialog === 'altNew' || dialog === 'altRename') return <AlternativeNameDialog kind={dialog} onClose={close} />;
+  if (dialog === 'altDelete') return <AlternativeDeleteDialog onClose={close} />;
   if (dialog === 'versions') return <VersionsDialog onClose={close} />;
   return null;
+}
+
+function AlternativeNameDialog({ kind, onClose }: { kind: 'altNew' | 'altRename'; onClose: () => void }) {
+  const t = useT();
+  const project = useProjectStore((s) => s.project);
+  const execute = useProjectStore((s) => s.execute);
+  const [name, setName] = useState(() => {
+    if (kind === 'altRename') return project?.alternatives.find((a) => a.id === project.activeAlternativeId)?.name ?? '';
+    return t('shell.alt.defaultName', { n: (project?.alternatives.length ?? 0) + 1 });
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed || !project) return;
+    if (kind === 'altNew') execute(addAlternative(newId('alt'), trimmed));
+    else if (project.activeAlternativeId) execute(renameAlternative(project.activeAlternativeId, trimmed));
+    onClose();
+  };
+  return (
+    <form onSubmit={submit}>
+      <Dialog title={kind === 'altNew' ? t('shell.alt.new') : t('shell.alt.rename')} onClose={onClose} footer={<>
+        <button type="button" className="pp-btn pp-bordered" onClick={onClose}>{t('shell.cancel')}</button>
+        <button type="submit" className="pp-btn pp-primary" data-testid="alt-dialog-ok" disabled={!name.trim()}>{kind === 'altNew' ? t('shell.dlg.create') : t('shell.ok')}</button>
+      </>}>
+        <label><span className="pp-label-t">{t('shell.alt.name')}</span>
+          <input className="pp-field" data-testid="alt-name-input" value={name} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.currentTarget.select()} />
+        </label>
+      </Dialog>
+    </form>
+  );
+}
+
+function AlternativeDeleteDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const project = useProjectStore((s) => s.project);
+  const execute = useProjectStore((s) => s.execute);
+  const alt = project?.alternatives.find((a) => a.id === project.activeAlternativeId);
+  if (!project || !alt) return null;
+  const n = elementsOnlyInAlternative(project, alt.id).length;
+  return (
+    <Dialog title={t('shell.alt.delete')} onClose={onClose} footer={<>
+      <button type="button" className="pp-btn pp-bordered" onClick={onClose}>{t('shell.cancel')}</button>
+      <button type="button" className="pp-btn pp-bordered pp-danger" data-testid="alt-delete-confirm" onClick={() => {
+        execute(deleteAlternative(alt.id));
+        const ui = useUiStore.getState();
+        const p = useProjectStore.getState().project;
+        if (p) ui.select(ui.selection.filter((id) => !!p.elements[id]));
+        onClose();
+      }}>{t('shell.dlg.deleteBtn')}</button>
+    </>}>
+      <div>{t('shell.alt.confirmDelete', { name: alt.name, n })}</div>
+    </Dialog>
+  );
 }
 
 function PromptDialog({ kind, onClose }: { kind: 'new' | 'saveVersion' | 'duplicate'; onClose: () => void }) {

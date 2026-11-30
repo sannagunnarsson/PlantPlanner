@@ -98,9 +98,11 @@ function Sheet({ project }: { project: Project }) {
     return () => { if (prev && document.contains(prev)) prev.focus(); };
   }, []);
 
-  const demo = project.isDemo || inputsUseDemo(inputs) || !!result?.usingDemoProfile
-    || inputs.site.monthlyProfile === null
+  const demoData = project.isDemo || inputsUseDemo(inputs)
     || !!result?.alternatives.some((a) => a.resolved.some((r) => r.source === 'demo'));
+  // Without demo data, the only fictional part may be the default monthly profile: say exactly that.
+  const demoProfileOnly = !demoData && (!!result?.usingDemoProfile || inputs.site.monthlyProfile === null);
+  const demo = demoData || demoProfileOnly;
 
   const onTabKey = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -128,7 +130,7 @@ function Sheet({ project }: { project: Project }) {
       </div>
       {demo && (
         <div className="pp-econ-banner" role="note" data-testid="econ-demo-banner">
-          <TriangleAlert size={13} aria-hidden="true" />{t('econ.banner.demo')}
+          <TriangleAlert size={13} aria-hidden="true" />{t(demoProfileOnly ? 'econ.banner.demoProfile' : 'econ.banner.demo')}
         </div>
       )}
       {invalid && <div className="pp-econ-banner is-error" role="alert">{t('econ.banner.invalid')}</div>}
