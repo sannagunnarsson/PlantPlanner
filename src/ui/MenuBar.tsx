@@ -4,7 +4,7 @@ import { useT } from '@/i18n';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
 import { setHidden, setLocked } from '@/commands/elements';
-import { deleteSelection, duplicateSelection, redoWithLog, undoWithLog, zoomToSelection } from './selectionActions';
+import { deleteSelection, selectAllVisible, duplicateSelection, redoWithLog, undoWithLog, zoomToSelection } from './selectionActions';
 import { useShellStore } from './shellStore';
 import { useEconStore } from './engineering/econStore';
 import { openOptimiser } from '@/ui/optimisation/optimStore';
@@ -12,7 +12,6 @@ import { TOOLS, mod, requestTool, isToolImplemented, plannedMilestoneOf } from '
 import { openReferenceImagePicker } from '@/import/referenceImage';
 import { alignSelection, distributeSelection, groupSelection, rotateSelectionBy, selectionHasGroup, toggleIsolate, ungroupSelection } from './modifyActions';
 import { ALIGN_MODES } from '@/commands/modify';
-import { visibleElements } from '@/commands/visibility';
 import type { ToolId } from '@/store/uiStore';
 import { runCommand, zoomBy, zoomExtents } from './commandLine';
 import { openExportDialog } from '@/ui/export';
@@ -95,8 +94,8 @@ function useMenus(): Menu[] {
         },
         { label: t('shell.edit.duplicate'), shortcut: `${mod}D`, disabled: !sel.length, onSelect: () => void duplicateSelection() },
         {
-          label: t('shell.edit.selectAll'), disabled: !has,
-          onSelect: () => ui.select(proj.project ? visibleElements(proj.project).map((e) => e.id) : []),
+          label: t('shell.edit.selectAll'), shortcut: `${mod}A`, disabled: !has,
+          onSelect: selectAllVisible,
         },
         { label: t('shell.edit.deselect'), shortcut: 'Esc', disabled: !sel.length, onSelect: () => ui.select([]) },
       ],

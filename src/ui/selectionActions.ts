@@ -2,6 +2,7 @@ import type { Id } from '@/domain/schema';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
 import { deleteElements, deletionImpact } from '@/commands/elements';
+import { visibleElements } from '@/commands/visibility';
 import { duplicateElements } from '@/commands/duplicate';
 import { fitToElements } from '@/render2d/fit';
 import { t, translate } from '@/i18n';
@@ -13,6 +14,12 @@ function notifyLocked(total: number, blocked: number): void {
   const notify = useShellStore.getState().notify;
   if (blocked === total) notify(t('canvas.locked'));
   else if (blocked) notify(t('canvas.lockedSome', { n: blocked }));
+}
+
+/** Select every visible element (Edit menu, Ctrl/Cmd+A). */
+export function selectAllVisible(): void {
+  const { project } = useProjectStore.getState();
+  useUiStore.getState().select(project ? visibleElements(project).map((e) => e.id) : []);
 }
 
 /** Perform the delete (no confirmation). Locked elements are kept, stay selected and trigger the "locked" notice. */

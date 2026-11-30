@@ -4,7 +4,6 @@ import { useT } from '@/i18n';
 import { useUiStore, type ViewMode } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
 import { setActiveAlternative } from '@/commands/alternatives';
-import { inActiveAlternative } from '@/commands/visibility';
 import { useShellStore } from './shellStore';
 import { TOOLS, isToolImplemented, mod, plannedMilestoneOf, requestTool } from './tools';
 
@@ -82,13 +81,7 @@ function AlternativePicker() {
         <span className="pp-tb-alt-label">{t('shell.alt.label')}</span>
         <select
           className="pp-input" aria-label={t('shell.alt.label')} data-testid="alt-picker" value={active ?? ''}
-          onChange={(e) => {
-            execute(setActiveAlternative(e.target.value || null));
-            // Drop selected elements that are no longer part of the active alternative.
-            const p = useProjectStore.getState().project;
-            const ui = useUiStore.getState();
-            if (p) ui.select(ui.selection.filter((id) => { const el = p.elements[id]; return !!el && inActiveAlternative(p, el); }));
-          }}
+          onChange={(e) => execute(setActiveAlternative(e.target.value || null))}
         >
           {project.alternatives.length === 0 && <option value="">{t('shell.alt.none')}</option>}
           {project.alternatives.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}

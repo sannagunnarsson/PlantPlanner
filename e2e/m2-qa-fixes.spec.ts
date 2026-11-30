@@ -19,7 +19,7 @@ async function cmd(page: Page, ...lines: string[]) {
 
 async function menu(page: Page, top: string, item: string) {
   await page.getByRole('menuitem', { name: top, exact: true }).click();
-  await page.getByRole('menuitem', { name: item, exact: true }).click();
+  await page.getByRole('menuitem', { name: new RegExp(`^${item}(\\s*(⌘|Ctrl).*)?$`) }).click();
 }
 
 const center = async (page: Page, testId: string) => {

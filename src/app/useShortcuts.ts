@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useUiStore } from '@/store/uiStore';
 import { useProjectStore } from '@/store/projectStore';
 import { TOOLS, requestTool } from '@/ui/tools';
-import { deleteSelection, duplicateSelection, focusCommandInput, redoWithLog, undoWithLog, zoomToSelection } from '@/ui/selectionActions';
+import { deleteSelection, duplicateSelection, focusCommandInput, redoWithLog, selectAllVisible, undoWithLog, zoomToSelection } from '@/ui/selectionActions';
 import { forwardToolKey, hasActiveTool } from '@/render2d/Viewport2D';
 import { zoomExtents } from '@/ui/commandLine';
 import { useShellStore } from '@/ui/shellStore';
@@ -30,6 +30,7 @@ export function useShortcuts() {
       if (mod && key === 'b') { e.preventDefault(); ui.setPanels({ left: !ui.panels.left }); return; }
       if (mod && key === 'j') { e.preventDefault(); ui.setPanels({ bottom: !ui.panels.bottom }); return; }
       if (mod && key === 'd') { e.preventDefault(); if (ui.selection.length && proj.project) duplicateSelection(); return; }
+      if (mod && key === 'a') { e.preventDefault(); if (proj.project && !hasActiveTool()) selectAllVisible(); return; }
       if (mod && key === '0') { e.preventDefault(); void zoomExtents(); return; }
       if (mod || e.altKey) return;
       if (e.key === 'Home') { e.preventDefault(); if (e.shiftKey) { if (ui.selection.length) zoomToSelection(); } else void zoomExtents(); return; }

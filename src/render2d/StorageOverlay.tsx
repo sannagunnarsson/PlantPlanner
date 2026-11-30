@@ -18,6 +18,9 @@ export function StorageOverlay({ project, scale, isolateIds = [] }: { project: P
     <g data-testid="storage-overlay" style={{ pointerEvents: 'none' }}>
       {rooms.map((room) => {
         if (room.type !== 'room' || !room.storage) return null;
+        const xs = room.outline.map((v) => v.x);
+        // Small on screen: the output text would cover the room name. The values stay in the property panel.
+        const labelFits = (Math.max(...xs) - Math.min(...xs)) * scale >= 260;
         return (
           <g key={room.id}>
             {room.storage.refillOpenings.map((r) => (
@@ -37,9 +40,9 @@ export function StorageOverlay({ project, scale, isolateIds = [] }: { project: P
                   <g transform={`translate(${o.position.x} ${o.position.y}) rotate(${ang})`}>
                     <path d={`M ${s * 1.4} 0 L ${-s} ${s} L ${-s} ${-s} Z`} fill={color} stroke="var(--color-paper)" strokeWidth={px} />
                   </g>
-                  <g transform={`translate(${o.position.x} ${o.position.y}) scale(1 -1)`}>
+                  {labelFits && <g transform={`translate(${o.position.x} ${o.position.y}) scale(1 -1)`}>
                     <text x={s * 2} y={-s * 0.6} style={textStyle}>{`${o.name} z=${Math.round(o.position.z)}`}</text>
-                  </g>
+                  </g>}
                 </g>
               );
             })}

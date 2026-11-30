@@ -3,7 +3,7 @@
  * decimal comma in Swedish. Missing values are empty cells, never zeros.
  */
 import type { ComponentDefinition, ComponentElement, Element, Project } from '@/domain/schema';
-import { area } from '@/geometry';
+import { area, effectiveComponentSize } from '@/geometry';
 import { findWorldPort, routeMetrics } from '@/networks';
 import { inActiveAlternative } from '@/commands/visibility';
 import { translate } from '@/i18n';
@@ -83,6 +83,7 @@ export function buildScheduleTable(project: Project, kind: ScheduleKind, opts: S
       .sort(byName(project))
       .map((c) => {
         const d = project.componentDefinitions[c.definitionId];
+        const size = d ? effectiveComponentSize(c, d) : null;
         const power = d ? componentParam(c, d, 'nominalPowerKw') : null;
         const costSrc: Src | null = d ? (d.isDemo ? 'demo' : 'definition') : null;
         const purchase = d?.purchaseCostSek ?? null;
@@ -90,7 +91,7 @@ export function buildScheduleTable(project: Project, kind: ScheduleKind, opts: S
         return [
           elementLabel(project, c, c.id), d?.name ?? tr('exp.missingDefinition'), phase(c), altNames(project, c, lang),
           c.position.x, c.position.y, c.rotationDeg, c.baseElevationMm,
-          d ? `${plainNumber(lang, d.widthMm, 0)}×${plainNumber(lang, d.depthMm, 0)}×${plainNumber(lang, d.heightMm, 0)}` : null,
+          size ? `${plainNumber(lang, size.widthMm, 0)}×${plainNumber(lang, size.depthMm, 0)}×${plainNumber(lang, size.heightMm, 0)}` : null,
           power?.value ?? null, srcLabel(lang, power?.source ?? null),
           purchase, purchase === null ? '' : srcLabel(lang, costSrc),
           install, install === null ? '' : srcLabel(lang, costSrc),

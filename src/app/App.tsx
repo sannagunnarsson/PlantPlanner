@@ -15,6 +15,7 @@ import { EconWorkspace } from '@/ui/engineering/EconWorkspace';
 import { ExportDialog } from '@/ui/export';
 import { OptimiserPanel } from '@/ui/optimisation/OptimiserPanel';
 import { initSession, setupAutosave } from './projectSession';
+import { setupSelectionSync } from './selectionSync';
 import { useShortcuts } from './useShortcuts';
 
 /** 3D view is code-split so three.js stays out of the 2D bundle. */
@@ -29,6 +30,7 @@ export function App() {
   const projectName = useProjectStore((s) => s.project?.name);
   const dirty = useProjectStore((s) => s.dirty);
   useShortcuts();
+  useEffect(() => setupSelectionSync(), []);
 
   useEffect(() => {
     useUiStore.getState().setBottomTab('command');

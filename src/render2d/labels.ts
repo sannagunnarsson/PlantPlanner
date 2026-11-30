@@ -36,3 +36,11 @@ export function roomLabelPoint(outline: readonly Vec2[], boxes: readonly BBox[])
   }
   return best ?? c;
 }
+
+/** CSS placement of a cursor label: on the side of the point with more room, wrapping instead of leaving the canvas. */
+export function floatAt(at: Vec2, size: { w: number; h: number }, dx: number, dy: number) {
+  const right = at.x > size.w / 2;
+  const x = right ? { right: Math.max(4, size.w - at.x + dx) } : { left: Math.max(4, at.x + dx) };
+  const y = at.y > size.h - 90 ? { bottom: Math.max(4, size.h - at.y + Math.abs(dy)) } : { top: Math.max(4, at.y + dy) };
+  return { position: 'absolute' as const, ...x, ...y, width: 'max-content' as const, maxWidth: Math.max(80, (right ? at.x : size.w - at.x) - dx - 4) };
+}

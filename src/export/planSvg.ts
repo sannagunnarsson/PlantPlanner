@@ -399,8 +399,7 @@ function componentSvg(doc: Project, t: Tx, el: ComponentElement, connectedPorts:
   const dash = dashAttr(ps.dash ?? (def ? undefined : '1.6 1'));
   const fp = componentFootprint(el, sz);
   if (def?.shape === 'cylinder') {
-    const r = Math.min(sz.widthMm, sz.depthMm) / 2;
-    parts.push(`<circle cx="${n3(px(t, el.position.x))}" cy="${n3(py(t, el.position.y))}" r="${n3(r * t.k)}" fill="${color}" fill-opacity="${fillOp}" stroke="${ps.stroke}" stroke-width="0.35"${dash}/>`);
+    parts.push(`<ellipse cx="${n3(px(t, el.position.x))}" cy="${n3(py(t, el.position.y))}" rx="${n3((sz.widthMm / 2) * t.k)}" ry="${n3((sz.depthMm / 2) * t.k)}" transform="rotate(${n3(-el.rotationDeg)} ${n3(px(t, el.position.x))} ${n3(py(t, el.position.y))})" fill="${color}" fill-opacity="${fillOp}" stroke="${ps.stroke}" stroke-width="0.35"${dash}/>`);
   } else {
     parts.push(`<polygon points="${poly(t, fp)}" fill="${color}" fill-opacity="${fillOp}" stroke="${ps.stroke}" stroke-width="0.35"${dash}/>`);
   }

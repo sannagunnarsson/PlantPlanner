@@ -30,7 +30,7 @@ import { HELP_KEYS, isHelpCommand } from './tools/draw/help';
 import { moveReference, snappedMoveDelta } from './moveSnap';
 import { Grid } from './Grid';
 import { wallJointFills } from '@/geometry';
-import { labelObstacles, roomLabelPoint } from './labels';
+import { floatAt, labelObstacles, roomLabelPoint } from './labels';
 import { phaseStyle } from './drawStyle';
 import {
   ComponentView, DimensionView, ObstacleView, OpeningView, ReferenceImageView, RoomView, RouteView, WallView,
@@ -1107,13 +1107,21 @@ export function Viewport2D() {
           <button type="button" className="pp-btn pp-bordered" style={{ height: 20 }} onClick={() => useUiStore.getState().setIsolate([])}>{t('shell.isolate.end')}</button>
         </div>
       )}
+      {project && !toolPrompt && Object.keys(project.elements).length === 0 && (
+        <div
+          data-testid="canvas-empty"
+          style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none', color: 'var(--color-ink-2)', fontSize: 'var(--text-sm)', textAlign: 'center', padding: 24 }}
+        >
+          {t('canvas.emptyHint')}
+        </div>
+      )}
       {toolPrompt && (
         <div
           data-testid="tool-prompt"
           style={{
             position: 'absolute', left: 8, top: 8, maxWidth: 'calc(100% - 16px)', padding: '2px 8px', pointerEvents: 'none',
             background: 'var(--color-paper)', color: 'var(--color-ink-2)', border: '1px solid var(--color-rule)',
-            fontSize: 'var(--text-xs)', borderRadius: 'var(--radius-sm)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+            fontSize: 'var(--text-xs)', borderRadius: 'var(--radius-sm)',
           }}
         >
           {toolPrompt}
@@ -1123,7 +1131,7 @@ export function Viewport2D() {
         <div
           data-testid="dyn-input"
           style={{
-            position: 'absolute', left: dyn.at.x + 14, top: dyn.at.y - 30, pointerEvents: 'none', padding: '1px 5px',
+            ...floatAt(dyn.at, size, 14, -30), pointerEvents: 'none', padding: '1px 5px',
             background: 'var(--color-paper)', color: 'var(--color-ink)', border: '1px solid var(--color-accent)',
             fontSize: 'var(--text-xs)', borderRadius: 'var(--radius-sm)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums',
           }}
@@ -1136,10 +1144,10 @@ export function Viewport2D() {
           data-testid="grip-label"
           data-invalid={gripInvalid ? 'true' : undefined}
           style={{
-            position: 'absolute', left: gripEdit.at.x + 16, top: gripEdit.at.y + 14, pointerEvents: 'none', padding: '1px 6px',
+            ...floatAt(gripEdit.at, size, 16, 14), pointerEvents: 'none', padding: '1px 6px',
             background: 'var(--color-paper)', color: gripInvalid ? 'var(--color-danger)' : 'var(--color-ink)',
             border: `1px solid ${gripInvalid ? 'var(--color-danger)' : 'var(--color-accent)'}`,
-            fontSize: 'var(--text-xs)', borderRadius: 'var(--radius-sm)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums',
+            fontSize: 'var(--text-xs)', borderRadius: 'var(--radius-sm)', fontVariantNumeric: 'tabular-nums',
           }}
         >
           <div>{gripEdit.edit.label}</div>
@@ -1151,8 +1159,8 @@ export function Viewport2D() {
         <div
           data-testid="grip-hint"
           style={{
-            position: 'absolute', left: hotGripAt.x + 12, top: hotGripAt.y + 10, pointerEvents: 'none', padding: '1px 5px',
-            background: 'var(--color-ink)', color: 'var(--color-paper)', fontSize: 'var(--text-xs)', borderRadius: 'var(--radius-sm)', whiteSpace: 'nowrap',
+            ...floatAt(hotGripAt, size, 12, 10), pointerEvents: 'none', padding: '1px 5px',
+            background: 'var(--color-ink)', color: 'var(--color-paper)', fontSize: 'var(--text-xs)', borderRadius: 'var(--radius-sm)',
           }}
         >
           {t(`canvas.grip.hint.${hotGrip.kind}`)}

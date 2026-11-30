@@ -250,8 +250,7 @@ export const ComponentView = memo(function ComponentView({ el, def }: { el: Comp
   const ps = phaseStyle(el.phase, color, false);
   const stroke = ps.stroke;
   const m = componentTransform(el);
-  const circle = def?.shape === 'cylinder';
-  const r = Math.min(sz.widthMm, sz.depthMm) / 2;
+  const round = def?.shape === 'cylinder';
   const label = el.name || def?.name || t('canvas.missingDef');
   const fb = boundingBox(componentFootprint(el, sz));
   const connected = new Set(useConnectedPortKey(el.id).split('|'));
@@ -267,8 +266,8 @@ export const ComponentView = memo(function ComponentView({ el, def }: { el: Comp
         />
       ))}
       <g transform={`matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.tx} ${m.ty})`}>
-        {circle ? (
-          <circle r={r} fill={color} fillOpacity={0.1 * ps.fillK} stroke={stroke} strokeWidth={1.5} strokeDasharray={ps.dash ?? (def ? undefined : '5 3')} vectorEffect={NS} />
+        {round ? (
+          <ellipse rx={sz.widthMm / 2} ry={sz.depthMm / 2} fill={color} fillOpacity={0.1 * ps.fillK} stroke={stroke} strokeWidth={1.5} strokeDasharray={ps.dash ?? (def ? undefined : '5 3')} vectorEffect={NS} />
         ) : (
           <rect
             x={-sz.widthMm / 2} y={-sz.depthMm / 2} width={sz.widthMm} height={sz.depthMm}
