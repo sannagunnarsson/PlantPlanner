@@ -56,7 +56,8 @@ export function InputsTab({ project, inputs, result }: { project: Project; input
               className="pp-econ-sel" aria-label={t('econ.f.fuelPriceBasis')} value={inputs.economics.fuelPriceBasis} data-field="econ.fuelPriceBasis"
               onChange={(e) => {
                 const basis = e.target.value as EngineeringInputs['economics']['fuelPriceBasis'];
-                useProjectStore.getState().execute(updateEngineeringInputs((cur) => ({ ...cur, economics: { ...cur.economics, fuelPriceBasis: basis } })));
+                // A price in the old unit is meaningless in the new one: clear it so it is reported as missing.
+                useProjectStore.getState().execute(updateEngineeringInputs((cur) => ({ ...cur, economics: { ...cur.economics, fuelPriceBasis: basis, fuelPrice: basis === cur.economics.fuelPriceBasis ? cur.economics.fuelPrice : { value: null, source: 'unknown' } } })));
               }}
             >
               <option value="perMWhFuel">{t('econ.basis.perMWhFuel')}</option>
@@ -210,6 +211,7 @@ function AlternativesTable({ project, inputs, result }: { project: Project; inpu
                   <select
                     className="pp-econ-sel" aria-label={`${t('econ.f.boiler')} – ${a.name}`} data-field={fieldId({ group: 'alt', altId: a.id, key: 'boiler' })}
                     value={ai.boilerComponentId ?? ''}
+                    title={used?.name ?? t('econ.boiler.auto')}
                     onChange={(e) => {
                       const v = e.target.value || null;
                       useProjectStore.getState().execute(updateEngineeringInputs((cur) => withAlt(cur, a.id, { boilerComponentId: v })));

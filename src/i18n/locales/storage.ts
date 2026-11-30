@@ -14,7 +14,7 @@ const bundle: LocaleBundle = {
     'stor.f.pPeak': 'Toppeffekt bränsle',
     'stor.hint.lhv': 'Typiskt litteraturvärde 5,3 – ersätt med uppmätt värde.',
     'stor.hint.power': 'Manuella bränsleeffekter för uthålligheten nedan. Uthållighet med vald panna visas under Resultat.',
-    'stor.r.withBoiler': 'Med vald panna ({boiler}): {nominal} h vid nominell effekt, {average} h vid årsmedel',
+    'stor.r.withBoiler': 'Med vald panna ({boiler}): {nominal} h vid märkeffekt, {average} h vid årsmedel',
     'stor.r.withBoilerMissing': 'Uthållighet med vald panna: saknar panna eller indata för aktivt alternativ.',
     'stor.features': 'Utmatningssystem',
     'stor.feat.pushFloor': 'Skjutgolv',

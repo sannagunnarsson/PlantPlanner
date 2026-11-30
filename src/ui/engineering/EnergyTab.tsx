@@ -38,6 +38,14 @@ export function EnergyTab({ result, altIndex }: { result: ComparisonResult; altI
   return (
     <div className="pp-econ-results" data-testid="econ-energy">
       <p className="pp-econ-caption">{t('econ.e.caption')}</p>
+      {withE.filter((a) => a.energy!.nominalBelowPeak).map((a) => {
+        const nominal = a.resolved.find((r) => r.field === 'nominalPowerKw')?.value;
+        return (
+          <p key={a.alternativeId} className="pp-econ-warn" data-testid="econ-undersized">
+            {t('econ.e.undersized', { alt: a.name, nominal: nominal != null ? fmt(nominal, 0) : '?', peak: fmt(a.energy!.peakWithLossesKw, 0) })}
+          </p>
+        );
+      })}
       <div className="pp-econ-tablewrap">
         <table className="pp-econ-table" data-testid="econ-energy-table">
           <thead>

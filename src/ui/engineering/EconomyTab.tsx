@@ -23,6 +23,8 @@ export function EconomyTab({ result, inputs, altIndex }: { result: ComparisonRes
   const years = (v: number | null, a: AlternativeResult) => {
     if (!baseline) return <span className="pp-econ-na">{t('econ.x.noBaseline')}</span>;
     if (a.id === baseline) return <span className="pp-econ-na">{t('econ.x.isBaseline')}</span>;
+    const base = econ.alternatives.find((b) => b.id === baseline);
+    if (base && a.capexSek <= base.capexSek) return <span className="pp-econ-na">{t('econ.x.noExtraCapex')}</span>;
     if (v === null) return t('econ.x.never');
     return fmt(v, 1);
   };

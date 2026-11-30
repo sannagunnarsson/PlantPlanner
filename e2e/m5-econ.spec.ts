@@ -89,3 +89,21 @@ test('Esc and the close button close the sheet without touching the canvas state
   await page.getByTestId('econ-close').click();
   await expect(page.getByTestId('econ-sheet')).toHaveCount(0);
 });
+
+test('QA fixes: undersized boiler is stated with figures; fuel price is cleared when its unit changes', async ({ page }) => {
+  await loadDemo(page);
+  await openEcon(page);
+  const sheet = page.getByTestId('econ-sheet');
+  await sheet.getByRole('tab', { name: 'Energi' }).click();
+  await expect(page.getByTestId('econ-undersized')).toHaveCount(1);
+  await expect(page.getByTestId('econ-undersized')).toContainText('150 kW');
+  await expect(page.getByTestId('econ-undersized')).toContainText('168 kW');
+
+  await sheet.getByRole('tab', { name: 'Indata' }).click();
+  const price = sheet.getByRole('textbox', { name: 'Bränslepris', exact: true });
+  await expect(price).toHaveValue('250');
+  await sheet.locator('[data-field="econ.fuelPriceBasis"]').selectOption('perM3Loose');
+  await expect(price).toHaveValue('');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+  await expect(price).toHaveValue('250');
+});

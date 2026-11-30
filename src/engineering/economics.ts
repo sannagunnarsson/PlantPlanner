@@ -162,7 +162,7 @@ export function computeEconomics(alts: Alternative[], s: EconomicsSettings): Cal
       annuitySekPerYear: npv * annuityFactor(s.discountRatePercent, a.lifetimeYears),
       lcohSekPerMWh: lcoh, simplePaybackYears: simple, discountedPaybackYears: disc,
       trace: [
-        { label: 'eng.trace.capex', formula: 'purchase + installation + building + fuel feed', value: capex, unit: 'SEK' },
+        { label: 'eng.trace.capex', formula: 'C_inv + C_inst + C_bygg + C_matn', value: capex, unit: 'SEK' },
         { label: 'eng.trace.npvCost', formula: 'Σ cost_t / (1+r)^t − residual', value: npv, unit: 'SEK' },
         { label: 'eng.trace.annuity', formula: 'NPV · r / (1 − (1+r)^−N)', value: npv * annuityFactor(s.discountRatePercent, a.lifetimeYears), unit: 'SEK/yr' },
         { label: 'eng.trace.lcoh', formula: 'NPV_cost / Σ Q_t/(1+r)^t', value: lcoh, unit: 'SEK/MWh' },

@@ -59,6 +59,8 @@ export interface EnergyResult {
   /** Design flow (m³/h) at nominal power, if temperatures given. */
   designFlowM3PerH?: number;
   nominalBelowPeak: boolean;
+  /** Peak boiler output needed incl. distribution loss (kW) = peak / (1 − loss). */
+  peakWithLossesKw: number;
   trace: TraceStep[];
   limitations: LimitationKeys;
 }
@@ -139,7 +141,8 @@ export function computeEnergy(i: EnergyInput): Calc<EnergyResult> {
   const fullLoad = (useful * 1000) / i.boilerNominalKw;
   const loadFactor = (useful * 1000) / (i.boilerNominalKw * HOURS_PER_YEAR) * 100;
   const flow = hasTemps ? designWaterFlowM3PerH(i.boilerNominalKw, i.supplyTempC! - i.returnTempC!) : undefined;
-  const nominalBelowPeak = i.boilerNominalKw < i.peakDemandKw / (1 - loss);
+  const peakWithLossesKw = i.peakDemandKw / (1 - loss);
+  const nominalBelowPeak = i.boilerNominalKw < peakWithLossesKw;
 
   const limitations = ['eng.lim.energyNoHourly', 'eng.lim.energyCycling', 'eng.lim.energyWaterProps', 'eng.lim.energyEfficiencyConstant'];
   if (usingDemo) limitations.push('eng.lim.energyDemoProfile');
@@ -153,7 +156,7 @@ export function computeEnergy(i: EnergyInput): Calc<EnergyResult> {
     { label: 'eng.trace.fuelMass', formula: 'E_fuel·1000 / LHV_ar', value: mass, unit: 'kg' },
     { label: 'eng.trace.fullLoadHours', formula: 'Q_useful / P_nom', value: fullLoad, unit: 'h' },
     { label: 'eng.trace.loadFactor', formula: 'Q_useful / (P_nom·8760)', value: loadFactor, unit: '%' },
-    { label: 'eng.trace.operatingHours', formula: 'Σ (h_month | Q/P_min when cycling)', value: opH, unit: 'h' },
+    { label: 'eng.trace.operatingHours', formula: 'Σ h_op,m ; h_op,m = h_m (P_avg ≥ P_min) | Q_m/P_min', value: opH, unit: 'h' },
     { label: 'eng.trace.electricity', formula: 'P_el·h_op', value: elec, unit: 'kWh' },
   ];
   if (flow !== undefined) trace.push({ label: 'eng.trace.designFlow', formula: 'P / (ρ·cp·ΔT)·3600', value: flow, unit: 'm³/h' });
@@ -166,6 +169,6 @@ export function computeEnergy(i: EnergyInput): Calc<EnergyResult> {
     annualFuelEnergyMWh: fuelE, annualFuelMassKg: mass, annualFuelVolumeM3Loose: sum((m) => m.fuelVolumeM3Loose),
     fullLoadHoursH: fullLoad, loadFactorPercent: loadFactor, estimatedOperatingHoursH: opH, annualElectricityKWh: elec,
     ...(flow !== undefined ? { designFlowM3PerH: flow } : {}),
-    nominalBelowPeak, trace, limitations,
+    nominalBelowPeak, peakWithLossesKw, trace, limitations,
   });
 }
