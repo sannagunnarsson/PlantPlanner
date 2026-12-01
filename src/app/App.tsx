@@ -18,6 +18,9 @@ import { initSession, setupAutosave } from './projectSession';
 import { setupSelectionSync } from './selectionSync';
 import { useShortcuts } from './useShortcuts';
 
+/** Page-view statistics, only in Vercel builds (GitHub Pages and localhost send nothing). */
+const Analytics = __ON_VERCEL__ ? lazy(() => import('@vercel/analytics/react').then((m) => ({ default: m.Analytics }))) : null;
+
 /** 3D view is code-split so three.js stays out of the 2D bundle. */
 const Viewport3D = lazy(() => import('@/render3d/Viewport3D'));
 
@@ -90,6 +93,7 @@ export function App() {
       <ExportDialog />
       <OptimiserPanel />
       <Dialogs />
+      {Analytics && <Suspense fallback={null}><Analytics /></Suspense>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 # PlantPlanner
 
-Browser-based CAD and engineering workspace for industrial plant layouts. The first use case is replacing a wood-chip boiler: draw the existing boiler room, place storage, boilers and pipework per design alternative, check the layout, and compare energy, fuel and lifecycle cost. Everything runs in the browser; projects are stored in IndexedDB and exchanged as JSON files. There is no backend.
+Browser-based CAD and engineering workspace for industrial plant layouts. The first use case is replacing a wood-chip boiler: draw the existing boiler room, place storage, boilers and pipework per design alternative, check the layout, and compare energy, fuel and lifecycle cost. Everything runs in the browser; projects are stored in IndexedDB and exchanged as JSON files. There is no backend. A Vercel deployment additionally loads Vercel Web Analytics (page views; no project data); GitHub Pages and local builds do not.
 
 The built-in demo project and all demo component data are fictional (`isDemo: true`). They are not a real building and not manufacturer data. Results are estimates, not an approval or a compliance check.
 
